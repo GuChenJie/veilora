@@ -16,14 +16,13 @@ import {
   imageSets,
   derivatives,
   operations,
-  products,
   workProducts,
   works,
   workStats,
   workTags,
   workTexts,
-  variants,
 } from "../database/schema";
+import { ProductsService } from "../products/products.service";
 import { TagsService } from "../tags/tags.service";
 import type { imageDto, linkDto, setDto, textDto } from "./dto/work.dto";
 import { MediaService } from "./media.service";
@@ -34,6 +33,7 @@ export class WorkEditorService {
   constructor(
     private readonly database: Database,
     private readonly tags: TagsService,
+    private readonly products: ProductsService,
     private readonly media: MediaService,
   ) {}
 
@@ -286,24 +286,8 @@ export class WorkEditorService {
         .update(images)
         .set({ publicKey: null })
         .where(eq(images.id, imageId));
-      if (affected.some((row) => row.slot === "public")) {
-        const reviewCycle = work.reviewCycle + 1;
-        await tx
-          .update(works)
-          .set({ status: "paused", reviewCycle })
-          .where(eq(works.id, work.id));
-        await tx
-          .insert(operations)
-          .values({
-            workId: work.id,
-            imageId,
-            action: "pause",
-            target: "work",
-            result: "success",
-            reason,
-            reviewCycle,
-          });
-      }
+      if (affected.some((row) => row.slot === "public"))
+        await this.recordPause(tx, work, { imageId, reason });
     }
   }
   updateImage(workId: string, imageId: string, data: z.infer<typeof imageDto>) {
@@ -573,24 +557,30 @@ export class WorkEditorService {
         });
     });
   }
+  private async recordPause(
+    tx: Transaction,
+    work: typeof works.$inferSelect,
+    detail: { actorUserId: string } | { imageId: string; reason: string },
+  ) {
+    const reviewCycle = work.reviewCycle + 1;
+    await tx
+      .update(works)
+      .set({ status: "paused", reviewCycle })
+      .where(eq(works.id, work.id));
+    await tx.insert(operations).values({
+      ...detail,
+      workId: work.id,
+      target: "work",
+      action: "pause",
+      result: "success",
+      reviewCycle,
+    });
+  }
   pause(workId: string, actorUserId: string) {
     return this.locked(workId, async (tx, work) => {
       if (work.status !== "published")
         throw new ConflictException("Only a published work can be paused");
-      await tx
-        .update(works)
-        .set({ status: "paused", reviewCycle: work.reviewCycle + 1 })
-        .where(eq(works.id, workId));
-      await tx
-        .insert(operations)
-        .values({
-          workId,
-          actorUserId,
-          target: "work",
-          action: "pause",
-          result: "success",
-          reviewCycle: work.reviewCycle + 1,
-        });
+      await this.recordPause(tx, work, { actorUserId });
     });
   }
   links(workId: string, data: z.infer<typeof linkDto>) {
@@ -620,24 +610,15 @@ export class WorkEditorService {
         .where(eq(workProducts.workId, workId));
       await tx.delete(workProducts).where(eq(workProducts.workId, workId));
       for (const row of data.products) {
-        const [product] = await tx
-          .select()
-          .from(products)
-          .where(eq(products.id, row.productId))
-          .for("update");
-        if (
-          !product ||
-          (product.archivedAt &&
-            !existing.some(
-              (link) =>
-                link.productId === row.productId &&
-                link.purpose === row.purpose,
-            ))
-        ) {
-          throw new BadRequestException(
-            "Select an active product when adding a new association",
-          );
-        }
+        const alreadyLinked = existing.some(
+          (link) =>
+            link.productId === row.productId && link.purpose === row.purpose,
+        );
+        await this.products.requireLinkableProduct(
+          tx,
+          row.productId,
+          alreadyLinked,
+        );
         if (row.images.length && row.purpose === "recommended")
           throw new BadRequestException(
             "Recommended products are work-level only",
@@ -660,22 +641,11 @@ export class WorkEditorService {
             throw new BadRequestException(
               "Product purpose must match the image source",
             );
-          if (
-            image.variantId &&
-            !(
-              await tx
-                .select({ id: variants.id })
-                .from(variants)
-                .where(
-                  and(
-                    eq(variants.productId, row.productId),
-                    eq(variants.id, image.variantId),
-                  ),
-                )
-            ).length
-          )
-            throw new BadRequestException(
-              "The selected variant belongs to another product",
+          if (image.variantId)
+            await this.products.requireProductVariant(
+              tx,
+              row.productId,
+              image.variantId,
             );
           await tx
             .insert(imageProducts)

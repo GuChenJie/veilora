@@ -483,6 +483,37 @@ export class ProductsService {
       { isolationLevel: "repeatable read", accessMode: "read only" },
     );
   }
+  async requireLinkableProduct(
+    tx: Transaction,
+    productId: string,
+    alreadyLinked: boolean,
+  ) {
+    const [product] = await tx
+      .select({ archivedAt: products.archivedAt })
+      .from(products)
+      .where(eq(products.id, productId))
+      .for("update");
+    if (!product || (product.archivedAt && !alreadyLinked))
+      throw new BadRequestException(
+        "Select an active product when adding a new association",
+      );
+  }
+
+  async requireProductVariant(
+    tx: Transaction,
+    productId: string,
+    variantId: string,
+  ) {
+    const [variant] = await tx
+      .select({ id: variants.id })
+      .from(variants)
+      .where(and(eq(variants.productId, productId), eq(variants.id, variantId)));
+    if (!variant)
+      throw new BadRequestException(
+        "The selected variant belongs to another product",
+      );
+  }
+
   async publicRecord(tx: Transaction, id: string) {
     const {
       product,

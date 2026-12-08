@@ -12,20 +12,33 @@ import {
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { input } from "../database/input";
-import { AdminGuard, type AdminRequest } from "./admin.guard";
+import {
+  AdminGuard,
+  requireAdminOrigin,
+  sessionCookie,
+  sessionToken,
+  type AdminRequest,
+} from "./admin.guard";
 import { AuthService } from "./auth.service";
+
+const cookieOptions = () => ({
+  path: "/api/admin",
+  secure: process.env.NODE_ENV === "production",
+  httpOnly: true,
+  sameSite: "strict" as const,
+});
 
 @Controller("api/admin/session")
 class AuthController {
   constructor(private readonly auth: AuthService) {}
   @Post()
   @HttpCode(200)
-  login(
+  async login(
     @Body() body: unknown,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    this.auth.checkOrigin(req);
+    requireAdminOrigin(req);
     const { loginName, password } = input(
       z.strictObject({
         loginName: z.string().max(64),
@@ -33,16 +46,19 @@ class AuthController {
       }),
       body,
     );
-    return this.auth.login(loginName, password, res);
+    const { token, expiresAt } = await this.auth.login(loginName, password);
+    res.cookie(sessionCookie, token, { ...cookieOptions(), expires: expiresAt });
+    return { expiresAt };
   }
   @Get() @UseGuards(AdminGuard) current(@Req() req: AdminRequest) {
     return req.admin;
   }
   @Post("logout")
   @HttpCode(204)
-  logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    this.auth.checkOrigin(req);
-    return this.auth.logout(req, res);
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    requireAdminOrigin(req);
+    await this.auth.logout(sessionToken(req));
+    res.clearCookie(sessionCookie, cookieOptions());
   }
 }
 

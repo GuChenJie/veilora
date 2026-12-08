@@ -596,7 +596,8 @@ export function WorkEditor({
         <h2>审核与发布</h2>
         {work.status === "paused" && (
           <p className="notice">
-            恢复前请逐张重新审核拟公开图片，再审核整套作品。
+            恢复前须重新审核整套作品。若因图片失去公开资格而暂停，
+            请先逐张重新审核本次拟公开的图片。
           </p>
         )}
         {anyDirty && <p className="notice">请先保存更改。</p>}
