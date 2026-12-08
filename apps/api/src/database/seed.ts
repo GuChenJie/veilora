@@ -25,14 +25,15 @@ async function main() {
           (await tx.select().from(works).limit(1)).length
         )
           throw new Error("Admin can only be initialized on a new instance");
-        const local =
+        const allowDefault =
+          process.env.ALLOW_DEFAULT_ADMIN_PASSWORD === "true" &&
           process.env.NODE_ENV !== "production" &&
           ["localhost", "127.0.0.1", "[::1]"].includes(
             new URL(process.env.DATABASE_URL!).hostname,
           );
         const password =
-          process.env.INITIAL_ADMIN_PASSWORD ?? (local ? "admin" : "");
-        if (!local && (password.length < 12 || password === "admin"))
+          process.env.INITIAL_ADMIN_PASSWORD ?? (allowDefault ? "admin" : "");
+        if (password.length < 12 && !(allowDefault && password === "admin"))
           throw new Error(
             "Set INITIAL_ADMIN_PASSWORD (at least 12 characters) before initializing admin",
           );

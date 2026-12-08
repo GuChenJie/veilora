@@ -214,6 +214,7 @@ export function ProductDetails({
                 <li key={variant.id}>
                   {[
                     variant.color,
+                    variant.brandColorCode,
                     variant.size,
                     show("gloss", variant.gloss),
                     ...differences,

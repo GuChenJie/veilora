@@ -43,13 +43,24 @@ type Text = {
   alt: { imageId: string; text: string }[];
 };
 type Arrangement = { imageIds: string[]; coverImageId: string | null };
+const previewTitles = {
+  work: "拟发布版本预览",
+  text: "文案稿发布预览",
+  images: "图片稿发布预览",
+  public: "当前公开版",
+};
+type Preview = keyof typeof previewTitles;
 type Detail = {
   work: { status: WorkStatus; firstPublishedAt: string | null };
   images: Image[];
   tagIds: string[];
   products: WorkLink[];
-  texts: (Text & { slot: "draft" | "public" })[];
-  sets: (Arrangement & { slot: "draft" | "public" })[];
+  texts: (Text & { id: string; slot: "draft" | "public" })[];
+  sets: (Arrangement & { id: string; slot: "draft" | "public" })[];
+  previews: Record<
+    Exclude<Preview, "public">,
+    { textId: string | null; setId: string | null }
+  >;
 };
 const blankText: Text = { title: "", body: "", alt: [] };
 const blankSet: Arrangement = { imageIds: [], coverImageId: null };
@@ -229,8 +240,7 @@ export function WorkEditor({
   const [message, setMessage] = useState("");
   const noticeRef = useRef<HTMLDivElement>(null);
   const preview = useRef<HTMLDialogElement>(null);
-  const [previewPublic, setPreviewPublic] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
+  const [previewTarget, setPreviewTarget] = useState<Preview | null>(null);
   const [linksDirty, setLinksDirty] = useState(false);
   const restoreOrPublish =
     detail?.work.status === "paused" ? "恢复发布" : "发布作品";
@@ -348,15 +358,22 @@ export function WorkEditor({
   const anyDirty = titleDirty || setDirty || linksDirty;
   const hasTextDraft = detail.texts.some((row) => row.slot === "draft");
   const hasImageDraft = detail.sets.some((row) => row.slot === "draft");
-  const visibleText = previewPublic
-    ? detail.texts.find((row) => row.slot === "public")
-    : pick(detail.texts);
-  const visibleSet = previewPublic
-    ? detail.sets.find((row) => row.slot === "public")
-    : pick(detail.sets);
-  const switchPreview = (isPublic: boolean) => {
-    setPreviewPublic(isPublic);
-    setShowPreview(true);
+  const versions =
+    previewTarget && previewTarget !== "public"
+      ? detail.previews[previewTarget]
+      : null;
+  const visibleText = detail.texts.find((row) =>
+    previewTarget === "public"
+      ? row.slot === "public"
+      : row.id === versions?.textId,
+  );
+  const visibleSet = detail.sets.find((row) =>
+    previewTarget === "public"
+      ? row.slot === "public"
+      : row.id === versions?.setId,
+  );
+  const switchPreview = (target: Preview) => {
+    setPreviewTarget(target);
     preview.current?.showModal();
   };
   return (
@@ -368,9 +385,11 @@ export function WorkEditor({
           <span className="badge">{workStatuses[work.status]}</span>
         </div>
         <div className="cluster">
-          <button onClick={() => switchPreview(false)}>预览拟发布内容</button>
+          {work.status !== "published" && (
+            <button onClick={() => switchPreview("work")}>预览拟发布内容</button>
+          )}
           {detail.texts.some((row) => row.slot === "public") && (
-            <button onClick={() => switchPreview(true)}>查看公开版</button>
+            <button onClick={() => switchPreview("public")}>查看公开版</button>
           )}
         </div>
       </div>
@@ -597,6 +616,9 @@ export function WorkEditor({
               return (
                 hasDraft && (
                   <div className="cluster" key={target}>
+                    <button onClick={() => switchPreview(target)}>
+                      预览{name}
+                    </button>
                     <button
                       disabled={busy || anyDirty}
                       onClick={() =>
@@ -713,13 +735,13 @@ export function WorkEditor({
       <dialog
         ref={preview}
         className="preview"
-        onClose={() => setShowPreview(false)}
+        onClose={() => setPreviewTarget(null)}
       >
         <div className="heading">
-          <strong>{previewPublic ? "当前公开版" : "拟发布版本预览"}</strong>
+          <strong>{previewTarget && previewTitles[previewTarget]}</strong>
           <button onClick={() => preview.current?.close()}>关闭预览</button>
         </div>
-        {showPreview && (
+        {previewTarget && (
           <article>
             <h2>{visibleText?.title || "未命名作品"}</h2>
             {visibleText?.body && <p>{visibleText.body}</p>}

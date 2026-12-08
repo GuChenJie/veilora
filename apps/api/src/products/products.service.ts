@@ -517,6 +517,7 @@ export class ProductsService {
         return {
           id: variant.id,
           color: color?.label ?? null,
+          brandColorCode: color?.brandColorCode ?? null,
           size: size?.label ?? null,
           gloss: color?.gloss ?? product.gloss,
           gusset: effectiveGusset(

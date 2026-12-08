@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, exists, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { Database, type Transaction } from "../database/database.module";
 import {
@@ -316,13 +316,20 @@ export class PublicWorksService {
         .where(and(eq(works.id, id), published))
         .for("share");
       if (!work) throw new NotFoundException();
-      if (
-        event.type === "recommendation" &&
-        !(await this.recommendations(tx, id)).some(
-          (row) => row.id === event.targetId,
-        )
-      )
-        return;
+      if (event.type === "recommendation") {
+        // A visitor can click a card after its destination has been paused.
+        const [target] = await tx
+          .select({ id: works.id })
+          .from(works)
+          .where(
+            and(
+              eq(works.id, event.targetId),
+              ne(works.id, work.id),
+              isNotNull(works.firstPublishedAt),
+            ),
+          );
+        if (!target) return;
+      }
       const column =
         event.type === "view" ? "detailViews" : "recommendationClicks";
       await tx

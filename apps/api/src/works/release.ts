@@ -1,4 +1,20 @@
 export type Target = "work" | "text" | "images";
+type Version = { slot: "draft" | "public" };
+
+export function releaseCandidate<Text extends Version, Set extends Version>(
+  target: Target,
+  texts: Text[],
+  sets: Set[],
+) {
+  const choose = <T extends Version>(rows: T[], includeDraft: boolean) =>
+    (includeDraft ? rows.find((row) => row.slot === "draft") : undefined) ??
+    rows.find((row) => row.slot === "public");
+  return {
+    text: choose(texts, target !== "images"),
+    set: choose(sets, target !== "text"),
+  };
+}
+
 export type Revision = { id: string; revision: number };
 export type RevisionPair = { text?: Revision; set?: Revision };
 export type ReviewRecord = {

@@ -27,7 +27,7 @@ import {
 import { TagsService } from "../tags/tags.service";
 import type { imageDto, linkDto, setDto, textDto } from "./dto/work.dto";
 import { MediaService } from "./media.service";
-import { hasApproval, reviewIdentity, type Target } from "./release";
+import { hasApproval, releaseCandidate, reviewIdentity, type Target } from "./release";
 
 @Injectable()
 export class WorkEditorService {
@@ -87,8 +87,17 @@ export class WorkEditorService {
         .select()
         .from(imageSets)
         .where(eq(imageSets.workId, workId));
+      const preview = (target: Target) => {
+        const { text, set } = releaseCandidate(target, texts, sets);
+        return { textId: text?.id ?? null, setId: set?.id ?? null };
+      };
       return {
         work,
+        previews: {
+          work: preview("work"),
+          text: preview("text"),
+          images: preview("images"),
+        },
         texts: await Promise.all(
           texts.map(async (text) => ({
             ...text,
@@ -374,7 +383,7 @@ export class WorkEditorService {
         });
     });
   }
-  private async candidate(tx: Transaction, workId: string) {
+  private async candidate(tx: Transaction, workId: string, target: Target) {
     const texts = await tx
       .select()
       .from(workTexts)
@@ -383,20 +392,20 @@ export class WorkEditorService {
       .select()
       .from(imageSets)
       .where(eq(imageSets.workId, workId));
-    const text = texts.find((item) => item.slot === "draft") ?? texts[0];
-    const set = sets.find((item) => item.slot === "draft") ?? sets[0];
-    const members = set
-      ? await tx
-          .select({
-            id: images.id,
-            rights: images.rights,
-            eligibility: images.eligibility,
-            publicKey: images.publicKey,
-          })
-          .from(imageSetItems)
-          .innerJoin(images, eq(imageSetItems.imageId, images.id))
-          .where(eq(imageSetItems.setId, set.id))
-      : [];
+    const { text, set } = releaseCandidate(target, texts, sets);
+    const members =
+      target !== "text" && set
+        ? await tx
+            .select({
+              id: images.id,
+              rights: images.rights,
+              eligibility: images.eligibility,
+              publicKey: images.publicKey,
+            })
+            .from(imageSetItems)
+            .innerJoin(images, eq(imageSetItems.imageId, images.id))
+            .where(eq(imageSetItems.setId, set.id))
+        : [];
     return { text, set, members };
   }
   private validateCandidate(
@@ -427,7 +436,7 @@ export class WorkEditorService {
     result: "approved" | "rejected",
   ) {
     return this.locked(workId, async (tx, work) => {
-      const candidate = await this.candidate(tx, workId);
+      const candidate = await this.candidate(tx, workId, target);
       if (result === "approved") {
         this.validateCandidate(candidate, target);
         if (work.status === "paused" && target === "work") {
@@ -492,7 +501,7 @@ export class WorkEditorService {
         throw new ConflictException(
           "Publish the text or image draft separately",
         );
-      const candidate = await this.candidate(tx, workId);
+      const candidate = await this.candidate(tx, workId, target);
       this.validateCandidate(candidate, target);
       if (
         (target === "text" && candidate.text?.slot !== "draft") ||

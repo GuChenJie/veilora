@@ -30,6 +30,7 @@ export type Product = {
   variants: {
     id: string;
     color: string | null;
+    brandColorCode: string | null;
     size: string | null;
     gloss: string | null;
     gusset: Record<string, unknown>;

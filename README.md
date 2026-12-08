@@ -19,7 +19,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Open the public site at `http://localhost:3000`, the admin at `http://localhost:5173`, and the API at `http://127.0.0.1:3001`. On a new local database the preinstalled admin is `admin` / `admin`; change this for any shared or deployed environment. For first production initialization set `INITIAL_ADMIN_PASSWORD` to a unique password of at least 12 characters before seeding. The initializer refuses to add the built-in admin to a non-empty database.
+Open the public site at `http://localhost:3000`, the admin at `http://localhost:5173`, and the API at `http://127.0.0.1:3001`. Before `pnpm db:seed` on a fresh database, set `INITIAL_ADMIN_PASSWORD` to a unique password of at least 12 characters. For an isolated local development database, you can instead uncomment `ALLOW_DEFAULT_ADMIN_PASSWORD=true` in `.env` to seed `admin` / `admin`. This option requires a loopback database and is disabled when `NODE_ENV=production`. Use a unique initial password for shared and deployed environments. The initializer refuses to add the built-in admin to a non-empty database.
 
 The API listens on loopback by default. The public site proxies only `/api/public/*`. The admin Vite dev server proxies `/api/admin/*` and `/api/public/tags` to the API. In deployment, expose the public site and its public API proxy to the internet. Keep the admin and admin API routes on the private network. The private admin origin also needs access to `/api/public/tags` for the preset vocabulary.
 

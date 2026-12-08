@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -44,16 +44,41 @@ test(
       DATABASE_URL: databaseUrl.href,
       MEDIA_DIR: mediaDir,
       ADMIN_ORIGIN: adminOrigin,
-      INITIAL_ADMIN_PASSWORD: "test-fixture-password",
       NODE_ENV: "test",
     });
-    for (const script of ["migrate", "seed"]) {
-      execFileSync(
-        process.execPath,
-        [resolve(`dist-test/src/database/${script}.js`)],
-        { stdio: "inherit" },
-      );
+    execFileSync(
+      process.execPath,
+      [resolve("dist-test/src/database/migrate.js")],
+      { stdio: "inherit" },
+    );
+    const seed = (
+      environment: "development" | "production",
+      allowDefault: boolean,
+      password?: string,
+    ) =>
+      spawnSync(process.execPath, [resolve("dist-test/src/database/seed.js")], {
+        env: {
+          ...process.env,
+          NODE_ENV: environment,
+          ALLOW_DEFAULT_ADMIN_PASSWORD: allowDefault ? "true" : undefined,
+          INITIAL_ADMIN_PASSWORD: password,
+        },
+        encoding: "utf8",
+      });
+    for (const [environment, allowDefault, password] of [
+      ["development", false, undefined],
+      ["development", false, "admin"],
+      ["production", true, undefined],
+      ["production", true, "admin"],
+    ] as const) {
+      const result = seed(environment, allowDefault, password);
+      assert.equal(result.status, 1, `Default credentials in ${environment}`);
+      assert.match(result.stderr, /INITIAL_ADMIN_PASSWORD/);
     }
+    const localSeed = seed("development", true);
+    assert.equal(localSeed.status, 0, localSeed.stderr);
+    const reseed = seed("production", false, "test-fixture-password");
+    assert.equal(reseed.status, 0, reseed.stderr);
     app = await NestFactory.create(AppModule, { logger: ["error"] });
     await app.listen(0, "127.0.0.1");
     const origin = await app.getUrl();
@@ -94,7 +119,7 @@ test(
     async function login() {
       const response = await request(200, `${admin}/session`, "POST", {
         loginName: "admin",
-        password: "test-fixture-password",
+        password: "admin",
       });
       const header = response.headers.get("set-cookie")!;
       assert.match(header, /HttpOnly.*SameSite=Strict/);
@@ -192,11 +217,23 @@ test(
     await review(path);
     await publish(path);
     const before = await (await request(200, publicPath)).json();
+    const uppercasePath = `${publicApi}/works/${original.id.toUpperCase()}`;
+    const alternateDetail = await (await request(200, uppercasePath)).json();
+    assert.equal(alternateDetail.id, original.id);
     assert.equal(before.publisher, "Veilora");
     assert.equal(before.images.length, 2);
     await request(200, before.images[1].regular);
     await text(path, "作品文案更新");
     await set(path, [photo]);
+    const editor = await (await request(200, path)).json();
+    const previewTitle = (textId: string) =>
+      editor.texts.find((row: { id: string }) => row.id === textId)?.title;
+    const previewImageIds = (setId: string) =>
+      editor.sets.find((row: { id: string }) => row.id === setId)?.imageIds;
+    assert.equal(previewTitle(editor.previews.text.textId), "作品文案更新");
+    assert.deepEqual(previewImageIds(editor.previews.text.setId), [photo, extra]);
+    assert.equal(previewTitle(editor.previews.images.textId), "作品原文已修订");
+    assert.deepEqual(previewImageIds(editor.previews.images.setId), [photo]);
     await review(path, "text");
     await publish(path, "text");
     const afterText = await (await request(200, publicPath)).json();
@@ -235,9 +272,18 @@ test(
     const newest = await draft("其他标签", otherTag.id);
     await review(newest.path);
     await publish(newest.path);
-    await set(matching.path, [matching.photo]);
+    const newCover = await image(matching.path);
+    await approveImage(matching.path, newCover);
+    await text(matching.path, "未发布文案");
+    await set(matching.path, [newCover]);
     await review(matching.path, "images");
     await publish(matching.path, "images");
+    const afterImages = await (await request(200, matching.publicPath)).json();
+    assert.equal(afterImages.title, "共享标签");
+    assert.deepEqual(
+      afterImages.images.map(({ id }: { id: string }) => id),
+      [newCover],
+    );
     const detail = await (await request(200, publicPath)).json();
     assert.deepEqual(
       detail.recommendations.map(({ id }: { id: string }) => id),
@@ -251,6 +297,8 @@ test(
       [matching.id, original.id],
     );
     await request(204, `${publicPath}/events`, "POST", { type: "view" });
+    await request(204, `${matching.path}/pause`, "POST");
+    await request(404, `${publicApi}/works/${matching.id}`);
     await request(204, `${publicPath}/events`, "POST", {
       type: "recommendation",
       targetId: matching.id,
@@ -259,6 +307,11 @@ test(
     const stats = workList.find(({ id }: { id: string }) => id === original.id);
     assert.equal(stats.detailViews, 1);
     assert.equal(stats.recommendationClicks, 1);
+    const destination = workList.find(
+      ({ id }: { id: string }) => id === matching.id,
+    );
+    assert.equal(destination.detailViews, 0);
+    assert.equal(destination.recommendationClicks, 0);
 
     const { id: brandId } = await (
       await request(201, `${admin}/brands`, "POST", {
@@ -268,11 +321,15 @@ test(
     const data = {
       brandId,
       modelNumber: " 0001-A ",
+      displayName: "Fixture Sheer Tights",
       categoryCode: "pantyhose",
       gloss: "matte",
       colorStatus: "available",
       sizeStatus: "available",
-      colors: [{ label: "黑色", gloss: "high" }, { label: "肤色" }],
+      colors: [
+        { label: "黑色", brandColorCode: "01-BK", gloss: "high" },
+        { label: "肤色" },
+      ],
       sizes: [
         { label: "M" },
         { label: "L", ranges: [{ heightMinCm: 162, weightMaxKg: 72 }] },
@@ -342,9 +399,11 @@ test(
     await publish(path);
     const withProduct = await (await request(200, publicPath)).json();
     assert.equal(withProduct.products[0].modelNumber, "0001-A");
+    assert.equal(withProduct.products[0].name, "Fixture Sheer Tights");
     const effective = withProduct.products[0].variants.find(
       (variant: { id: string }) => variant.id === selected.id,
     );
+    assert.equal(effective.brandColorCode, "01-BK");
     assert.equal(effective.gloss, "high");
     assert.equal(effective.gusset.rear, "yes");
     assert.equal(withProduct.images[0].products[0].variantId, selected.id);

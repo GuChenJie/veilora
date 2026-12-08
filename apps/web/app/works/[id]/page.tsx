@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Context): Promise<Metadata> {
   return {
     title: `${work.title} | Veilora`,
     description: description || undefined,
-    alternates: { canonical: `/works/${id}` },
+    alternates: { canonical: `/works/${work.id}` },
   };
 }
 export default async function WorkPage({ params }: Context) {
@@ -69,12 +69,16 @@ export default async function WorkPage({ params }: Context) {
                   );
                   return (
                     <div key={`${link.productId}:${link.purpose}`}>
-                      {words[link.purpose]} · {product.brand}{" "}
-                      {product.name ?? product.modelNumber}
-                      {variant &&
-                        [variant.color, variant.size]
-                          .filter(Boolean)
-                          .map((item) => ` · ${item}`)}
+                      {[
+                        words[link.purpose],
+                        `${product.brand} ${product.modelNumber}`,
+                        product.name,
+                        variant?.color,
+                        variant?.brandColorCode,
+                        variant?.size,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </div>
                   );
                 })}
