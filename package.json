@@ -1,0 +1,21 @@
+{
+  "name": "veilora",
+  "private": true,
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:integration": "pnpm --filter @veilora/api test:integration",
+    "db:generate": "pnpm --filter @veilora/api db:generate",
+    "db:migrate": "pnpm --filter @veilora/api db:migrate",
+    "db:seed": "pnpm --filter @veilora/api db:seed"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  }
+}

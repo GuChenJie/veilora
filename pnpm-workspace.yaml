@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+allowBuilds:
+  '@nestjs/core': false
+  esbuild: true
+  sharp: true

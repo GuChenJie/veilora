@@ -1,0 +1,21 @@
+{
+  "name": "@veilora/web",
+  "private": true,
+  "scripts": {
+    "dev": "node run-next.mjs dev -H 127.0.0.1 -p 3000",
+    "build": "node run-next.mjs build",
+    "start": "node run-next.mjs start -p 3000",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "^16.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "~5.9.3"
+  }
+}

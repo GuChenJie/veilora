@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-test/
+.next/
+*.tsbuildinfo
+.env
+.env.local
+media/
+coverage/
+.playwright-mcp/

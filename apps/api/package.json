@@ -1,0 +1,33 @@
+{
+  "name": "@veilora/api",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm build && node --watch --env-file-if-exists=../../.env dist/main.js",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm build && node --test 'dist/works/*.spec.js'",
+    "test:integration": "tsc -p tsconfig.test.json && node --env-file-if-exists=../../.env --test 'dist-test/test/*.e2e-spec.js'",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "pnpm build && node --env-file-if-exists=../../.env dist/database/migrate.js",
+    "db:seed": "pnpm build && node --env-file-if-exists=../../.env dist/database/seed.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "drizzle-orm": "^0.45.0",
+    "pg": "^8.16.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "sharp": "^0.34.5",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "drizzle-kit": "^0.31.0",
+    "typescript": "~5.9.3"
+  }
+}
