@@ -6,15 +6,26 @@
 
 已确认使用单仓库的 `pnpm workspace` 管理三个应用，公开前台与管理后台分别构建和部署；独立部署不要求使用不同主机。
 
-| 应用 | 职责与选型 |
-| --- | --- |
-| `apps/web` | Next.js 公开站，负责首页、分页、作品详情、界面与标签双语展示及作品原文 SEO。 |
+| 应用         | 职责与选型                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`   | Next.js 公开站，负责首页、分页、作品详情、界面与标签双语展示及作品原文 SEO。                                                       |
 | `apps/admin` | 独立的管理后台，负责逐套上传、排图、预览、审核和商品录入。使用 React + Vite + TypeScript，选用 TailAdmin 官方 React 免费版的组件。 |
-| `apps/api` | NestJS 服务，统一负责管理员鉴权、发布规则、媒体访问、推荐和统计。首版搭配 PostgreSQL、`pg` 和 TypeORM；仅 API 服务直接访问数据库。 |
+| `apps/api`   | NestJS 服务，统一负责管理员鉴权、发布规则、媒体访问、推荐和统计。首版搭配 PostgreSQL、`pg` 和 TypeORM；仅 API 服务直接访问数据库。 |
 
 后台仅通过私有网络访问，使用预置管理员的账号密码登录；初始密码、迁移时保留凭据及登录有效期见[用户与角色设计](veilora-admin-access.md)。首版不做密码找回或重置。后续仍需确认 API 契约与共享包、界面语言偏好的存储实现，以及媒体交付实现和备份周期、测试和部署。OpenAPI 客户端为待确认建议。未公开作品详情必须返回真实 HTTP 404；作品暂停或图片失去公开资格后，旧展示图地址必须不可访问。
 
 AI 辅助开发遵循[仓库工程约定](../AGENTS.md)以及[公开站](../apps/web/AGENTS.md)、[管理后台](../apps/admin/AGENTS.md)、[API 服务](../apps/api/AGENTS.md)各自的 `AGENTS.md`。NestJS 目录示例及拆分规则见[后端目录与代码生成规范](veilora-nestjs-structure.md)。
+
+### ESLint、TypeScript 与 Prettier
+
+| 安装位置                 | 优点                                                       | 代价与适用范围                                                                         |
+| ------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Workspace 根目录（采用） | 统一版本、基础规则和提交入口；按文件路径给不同应用启用规则 | 版本升级由仓库统一协调。适合当前共用 Node 和 TypeScript 版本的三个应用。               |
+| 各子应用分别安装         | 各应用可单独升级、维护配置或脱离仓库运行 lint              | 需要协调顶层入口、插件版本和公共规则；仅在应用需要独立 lint 工具链或版本不兼容时考虑。 |
+
+- 使用 [ESLint Flat Config](../eslint.config.ts) 和 `typescript-eslint` 推荐规则；Node.js 环境下由根目录的 `jiti` 加载 `.ts` 配置。类型感知规则通过 Project Service 读取各应用现有的 `tsconfig.json`，检查未显式处理的 Promise 和对不可等待值的 `await`；完整类型检查仍由 `tsc` 执行。根级 [`tsconfig.json`](../tsconfig.json) 只检查 ESLint 配置，保留 `import.meta` 的模块语义，不改变子应用的模块设置。
+- `web` 和 `admin` 检查 React Hooks 调用位置与依赖；`web` 额外启用 Next.js Core Web Vitals 规则。将 `eslint-config-prettier` 放在配置末尾关闭冲突规则，不把 Prettier 当作 ESLint 规则执行。
+- 使用 [ESLint 基线](../eslint-suppressions.json)按文件和规则记录接入前的报错，避免本次工具链接入改写既有业务代码。新增诊断应修复，不扩大基线；修复已有问题时清理对应基线。
 
 ### 首版部署与入口
 
@@ -55,15 +66,15 @@ AI 辅助开发遵循[仓库工程约定](../AGENTS.md)以及[公开站](../apps
 
 ### 推荐组合
 
-| 层 | 首发选型 |
-| --- | --- |
-| 运行时与框架 | Python 3.14、Django 5.2 LTS。初始化时锁定已验证的补丁版本，后续跟进安全更新。 |
-| 公开前台 | Django Templates 服务端渲染；CSS 和少量原生 JavaScript 负责瀑布流相关交互、详情图放大及推荐点击上报。不引入 React、Next.js 或单独的 Node 服务。 |
-| 后台与业务 | Django Admin 用于录入、查找、管理与预览。审核、发布、暂停、恢复通过明确的后台操作调用同一套业务逻辑，不靠直接修改状态字段来发布。 |
+| 层           | 首发选型                                                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 运行时与框架 | Python 3.14、Django 5.2 LTS。初始化时锁定已验证的补丁版本，后续跟进安全更新。                                                                      |
+| 公开前台     | Django Templates 服务端渲染；CSS 和少量原生 JavaScript 负责瀑布流相关交互、详情图放大及推荐点击上报。不引入 React、Next.js 或单独的 Node 服务。    |
+| 后台与业务   | Django Admin 用于录入、查找、管理与预览。审核、发布、暂停、恢复通过明确的后台操作调用同一套业务逻辑，不靠直接修改状态字段来发布。                  |
 | 数据库与 ORM | PostgreSQL 18、Psycopg 3、Django ORM 和 Django migrations。开发、CI 的数据库集成测试及生产使用同一主版本；不用 SQLite 代替 PostgreSQL 跑集成测试。 |
-| 图片处理 | Pillow 校验静态图片并生成已确认的三档展示图。处理失败的图片不可发布。 |
-| 依赖与测试 | `uv`、`pyproject.toml`、`uv.lock`；`pytest` + `pytest-django` 做单元及数据库集成测试，`pytest-playwright` 做少量浏览器端到端验收。 |
-| 部署基线 | Docker Compose；生产默认采用单台 Linux 主机上的 Nginx、Gunicorn（WSGI）、PostgreSQL 和持久化媒体卷。域名、供应商和备份保留期另定。 |
+| 图片处理     | Pillow 校验静态图片并生成已确认的三档展示图。处理失败的图片不可发布。                                                                              |
+| 依赖与测试   | `uv`、`pyproject.toml`、`uv.lock`；`pytest` + `pytest-django` 做单元及数据库集成测试，`pytest-playwright` 做少量浏览器端到端验收。                 |
+| 部署基线     | Docker Compose；生产默认采用单台 Linux 主机上的 Nginx、Gunicorn（WSGI）、PostgreSQL 和持久化媒体卷。域名、供应商和备份保留期另定。                 |
 
 按 2026 年 12 月 3 日的官方资料，[Django 5.2 LTS 延长支持至 2028 年 4 月](https://www.djangoproject.com/download/#supported-versions)，[自 5.2.8 起支持 Python 3.14](https://docs.djangoproject.com/en/5.2/releases/5.2/#python-compatibility)。[Python 3.14](https://devguide.python.org/versions/) 仍受维护，[PostgreSQL 18](https://www.postgresql.org/support/versioning/) 的官方支持计划至 2030 年 11 月。首发选择受支持的版本系列，不追每次功能版本；Django 后续升级目标为下一条已发布、经项目验证的 LTS。
 

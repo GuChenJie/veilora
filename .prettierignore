@@ -1,3 +1,4 @@
 # Generated files have their own formatting.
+eslint-suppressions.json
 pnpm-lock.yaml
 apps/web/next-env.d.ts

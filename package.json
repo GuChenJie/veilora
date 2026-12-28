@@ -9,7 +9,8 @@
     "prepare": "husky",
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint --max-warnings=0 .",
+    "typecheck": "tsc && pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:integration": "pnpm --filter @veilora/api test:integration",
     "db:create": "pnpm --filter @veilora/api db:create",
@@ -19,8 +20,18 @@
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "16.5.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
     "husky": "^9.1.7",
+    "jiti": "^2.7.0",
     "lint-staged": "^17.7.1",
-    "prettier": "^3.6.2"
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.77.0"
   }
 }
