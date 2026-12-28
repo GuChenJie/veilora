@@ -16,6 +16,8 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 cp apps/admin/.env.example apps/admin/.env
 # Set the database credentials in apps/api/.env before migrating.
+# For the isolated Compose database, reuse that file for Compose interpolation:
+# docker compose --env-file apps/api/.env --profile local-db up -d --wait postgres18
 pnpm db:migrate
 pnpm db:seed
 pnpm dev
@@ -44,7 +46,7 @@ When changing local ports, update the corresponding addresses as well: `SITE_ORI
 
 The default local database server is the existing `pgvector-18-trixie` container on port `5432`. Use a dedicated Veilora database and non-superuser login; have a database administrator enable `vector` in that database. See [API versions and database conventions](apps/api/AGENTS.md#技术栈与版本).
 
-For an isolated local alternative, run `docker compose up -d --wait postgres18` and set `DATABASE_URL` to `postgres://veilora:veilora_dev@127.0.0.1:55433/veilora`. The Compose service uses a separate PostgreSQL 18 volume and enables pgvector on first initialization. Do not attach a PostgreSQL 17 volume to it or remove the old database to upgrade. For a database previously managed by Drizzle, back up the database and media, apply the TypeORM baseline to a **new** database, and restore data into the matching schema without copying Drizzle migration metadata. Keep the source until the restored data has been verified.
+For an isolated local alternative, keep `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `PG_LOCAL_PORT`, and `DATABASE_URL` aligned in `apps/api/.env`, then run `docker compose --env-file apps/api/.env --profile local-db up -d --wait postgres18`. `docker-compose.yaml` provides defaults of database `veilora`, user `veilora`, password `veilora_dev`, and local port `55433` when those variables are not supplied. The Compose service uses a separate PostgreSQL 18 volume and enables pgvector on first initialization. Do not attach a PostgreSQL 17 volume to it or remove the old database to upgrade. For a database previously managed by Drizzle, back up the database and media, apply the TypeORM baseline to a **new** database, and restore data into the matching schema without copying Drizzle migration metadata. Keep the source until the restored data has been verified.
 
 TypeORM migrations are applied explicitly and are not run at API startup. To author a migration, run `pnpm db:create src/database/migrations/Name` and write the SQL in the generated TypeORM migration. The initial vocabulary and administrator are seeded idempotently. Uploaded originals and derivatives are stored in a private media directory and served only through eligibility-checked API routes.
 

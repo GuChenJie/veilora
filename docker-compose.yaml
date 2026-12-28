@@ -3,16 +3,20 @@ services:
     profiles: [local-db]
     image: pgvector/pgvector:pg18-trixie@sha256:9d9c930220cb9bf2f956d10a8f909cf9973d9672ca0278aef2c1e6facccad2e0
     environment:
-      POSTGRES_DB: veilora
-      POSTGRES_USER: veilora
-      POSTGRES_PASSWORD: veilora_dev
+      POSTGRES_DB: ${POSTGRES_DB:-veilora}
+      POSTGRES_USER: ${POSTGRES_USER:-veilora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-veilora_dev}
     ports:
       - "127.0.0.1:${PG_LOCAL_PORT:-55433}:5432"
     volumes:
       - postgres18:/var/lib/postgresql
       - ./apps/api/src/database/init-vector.sql:/docker-entrypoint-initdb.d/01-vector.sql:ro
     healthcheck:
-      test: [CMD-SHELL, "pg_isready -U veilora -d veilora"]
+      test:
+        [
+          CMD-SHELL,
+          "pg_isready -U ${POSTGRES_USER:-veilora} -d ${POSTGRES_DB:-veilora}",
+        ]
       interval: 2s
       timeout: 2s
       retries: 15
