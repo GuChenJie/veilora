@@ -9,3 +9,4 @@ dist-test/
 media/
 coverage/
 .playwright-mcp/
+volumes/

@@ -9,7 +9,7 @@ services:
     ports:
       - "127.0.0.1:${PG_LOCAL_PORT:-55433}:5432"
     volumes:
-      - postgres18:/var/lib/postgresql
+      - ${POSTGRES_DATA_DIR:-./volumes/postgres18}:/var/lib/postgresql
       - ./apps/server/src/database/init-vector.sql:/docker-entrypoint-initdb.d/01-vector.sql:ro
     healthcheck:
       test:
@@ -20,5 +20,3 @@ services:
       interval: 2s
       timeout: 2s
       retries: 15
-volumes:
-  postgres18:
