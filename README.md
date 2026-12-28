@@ -28,7 +28,7 @@ Each app reads its own `.env`; no root `.env` is needed. Do not commit local `.e
 | Local service | Default address          | Port setting                      |
 | ------------- | ------------------------ | --------------------------------- |
 | Public site   | `http://localhost:45170` | `PORT` in `apps/web/.env`         |
-| Admin         | `http://localhost:45172` | `PORT` in `apps/admin/.env`       |
+| Admin         | `http://127.0.0.1:45172` | `PORT` in `apps/admin/.env`       |
 | API           | `http://127.0.0.1:45171` | `PORT` in `apps/api/.env`         |
 | PostgreSQL    | `127.0.0.1:5432`         | `DATABASE_URL` in `apps/api/.env` |
 

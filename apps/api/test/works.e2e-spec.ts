@@ -38,7 +38,7 @@ test(
       }
     });
     databaseUrl.pathname = `/${databaseName}`;
-    const adminOrigin = "http://localhost:45172";
+    const adminOrigin = "http://127.0.0.1:45172";
     Object.assign(process.env, {
       DATABASE_URL: databaseUrl.href,
       MEDIA_DIR: mediaDir,
