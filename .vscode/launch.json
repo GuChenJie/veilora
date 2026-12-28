@@ -16,17 +16,17 @@
       "cwd": "${workspaceFolder}"
     },
     {
-      "name": "Dev: API",
+      "name": "Dev: Server",
       "type": "node-terminal",
       "request": "launch",
-      "command": "pnpm --filter @veilora/api dev",
+      "command": "pnpm --filter @veilora/server dev",
       "cwd": "${workspaceFolder}"
     }
   ],
   "compounds": [
     {
       "name": "Dev: All",
-      "configurations": ["Dev: API", "Dev: Web", "Dev: Admin"],
+      "configurations": ["Dev: Server", "Dev: Web", "Dev: Admin"],
       "stopAll": true
     }
   ]

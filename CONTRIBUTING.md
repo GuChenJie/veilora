@@ -6,14 +6,14 @@
 
 在 workspace 根目录按改动范围选择检查。只改文档时，检查本次文档的 Markdown 格式与链接，不需要初始化环境或运行应用测试。
 
-| 命令                                         | 用途                                                   |
-| -------------------------------------------- | ------------------------------------------------------ |
-| `pnpm lint`                                  | 对全仓执行 ESLint 静态检查。                           |
-| `pnpm exec eslint --max-warnings=0 apps/api` | 只检查指定应用；按目标替换应用路径。                   |
-| `pnpm typecheck`                             | 先检查根 ESLint 配置，再检查各应用的 TypeScript 类型。 |
-| `pnpm exec prettier --check <文件路径>`      | 检查改动文件的格式；替换为实际路径。                   |
-| `pnpm test` / `pnpm test:integration`        | 运行已有测试 / API 集成测试；按受影响行为选择。        |
-| `pnpm build`                                 | 验证应用能否构建；在改动影响构建产物或配置时运行。     |
+| 命令                                            | 用途                                                   |
+| ----------------------------------------------- | ------------------------------------------------------ |
+| `pnpm lint`                                     | 对全仓执行 ESLint 静态检查。                           |
+| `pnpm exec eslint --max-warnings=0 apps/server` | 只检查指定应用；按目标替换应用路径。                   |
+| `pnpm typecheck`                                | 先检查根 ESLint 配置，再检查各应用的 TypeScript 类型。 |
+| `pnpm exec prettier --check <文件路径>`         | 检查改动文件的格式；替换为实际路径。                   |
+| `pnpm test` / `pnpm test:integration`           | 运行已有测试 / API 集成测试；按受影响行为选择。        |
+| `pnpm build`                                    | 验证应用能否构建；在改动影响构建产物或配置时运行。     |
 
 API 集成测试会创建并清理一次性数据库和媒体目录。将 `TEST_DATABASE_URL` 指向有 `CREATEDB` 权限的本地 PostgreSQL 账号；未设置时使用 `DATABASE_URL`。应用自身的数据库账号不需要此权限。
 
@@ -30,7 +30,7 @@ API 集成测试会创建并清理一次性数据库和媒体目录。将 `TEST_
 
 ## Git 提交规范
 
-- 使用 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)：`type(scope): subject`。类型和校验规则以 [commitlint 配置](.commitlintrc.json)为准。`scope` 可省略；单应用变更优先用 `web`、`admin`、`api`，跨应用或仓库级变更可不填。
+- 使用 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)：`type(scope): subject`。类型和校验规则以 [commitlint 配置](.commitlintrc.json)为准。`scope` 可省略；单应用变更优先用 `web`、`admin`、`server`，跨应用或仓库级变更可不填。
 - 一个提交只表达一个目的。标题用中文简明说明实际变更，末尾不加句号，例如 `fix(web): 保留切换语言前的筛选条件`、`chore: 配置 Git 钩子`。
 - 需要正文时与标题空一行；破坏性变更用 `!` 或 `BREAKING CHANGE:` 标记并说明影响和迁移方式。保留 commitlint 对 Git 自动生成的合并、回滚等消息的默认例外，不重写旧提交。
 

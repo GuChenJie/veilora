@@ -47,7 +47,10 @@ class AuthController {
       body,
     );
     const { token, expiresAt } = await this.auth.login(loginName, password);
-    res.cookie(sessionCookie, token, { ...cookieOptions(), expires: expiresAt });
+    res.cookie(sessionCookie, token, {
+      ...cookieOptions(),
+      expires: expiresAt,
+    });
     return { expiresAt };
   }
   @Get() @UseGuards(AdminGuard) current(@Req() req: AdminRequest) {

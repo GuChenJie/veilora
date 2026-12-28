@@ -79,7 +79,7 @@ importers:
         specifier: ^7.2.0
         version: 7.3.8(@types/node@24.19.4)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
-  apps/api:
+  apps/server:
     dependencies:
       '@nestjs/common':
         specifier: ^11.1.0

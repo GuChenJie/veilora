@@ -12,10 +12,10 @@
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc && pnpm -r typecheck",
     "test": "pnpm -r test",
-    "test:integration": "pnpm --filter @veilora/api test:integration",
-    "db:create": "pnpm --filter @veilora/api db:create",
-    "db:migrate": "pnpm --filter @veilora/api db:migrate",
-    "db:seed": "pnpm --filter @veilora/api db:seed"
+    "test:integration": "pnpm --filter @veilora/server test:integration",
+    "db:create": "pnpm --filter @veilora/server db:create",
+    "db:migrate": "pnpm --filter @veilora/server db:migrate",
+    "db:seed": "pnpm --filter @veilora/server db:seed"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

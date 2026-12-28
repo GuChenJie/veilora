@@ -46,12 +46,10 @@ export class TagsService {
   }
   async validate(tx: Transaction, ids: string[], product = false) {
     if (!ids.length) return;
-    const found = await tx
-      .getRepository(tags)
-      .find({
-        where: { id: In(ids), ...(product ? { groupCode: "occasion" } : {}) },
-        select: ["id"],
-      });
+    const found = await tx.getRepository(tags).find({
+      where: { id: In(ids), ...(product ? { groupCode: "occasion" } : {}) },
+      select: ["id"],
+    });
     if (found.length !== ids.length)
       throw new BadRequestException("Select distinct, allowed preset tags");
   }

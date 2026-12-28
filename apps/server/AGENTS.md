@@ -1,8 +1,8 @@
-# Veilora API 服务
+# Veilora Server 服务
 
 ## 职责与模板
 
-- `apps/api` 独占数据库访问，将公开接口、后台授权与业务规则统一维护，不向两个界面暴露 TypeORM 实体。
+- `apps/server` 独占数据库访问，将公开接口、后台授权与业务规则统一维护，不向两个界面暴露 TypeORM 实体。
 - 生成、移动或修改 NestJS 代码前，阅读[后端目录与代码生成规范](../../doc/veilora-nestjs-structure.md)。按业务能力归档，DTO 和单元测试跟随功能；不建顶层 `controllers/`、`services/`、`repositories/` 或 `dto/`。
 - 子目录不等于子模块。有独立组装、存储或依赖的实际需要才增设 `*.module.ts`。Controller 处理 HTTP，Service 执行业务规则，Repository 封装需独立维护的 TypeORM 持久化；跨模块仅依赖显式导出的 provider，不调用对方内部 repository。
 
@@ -10,19 +10,19 @@
 
 以下为当前验证的环境与 `pnpm-lock.yaml` 解析的直接依赖版本。更新依赖或数据库基线时同步更新此表。
 
-| 用途 | 组件与版本 |
-| --- | --- |
-| 运行时与工作区 | Node.js 24（本地验证 24.18.0）、pnpm 11.17.0 |
-| TypeScript | `typescript` 5.9.3（Node16 模块解析，编译为 CommonJS） |
-| HTTP 与依赖注入 | `@nestjs/common`、`@nestjs/core`、`@nestjs/platform-express` 11.2.12 |
-| 数据库 | PostgreSQL 18.6、pgvector 0.8.7（`pgvector/pgvector:pg18-trixie`，Debian 13） |
-| ORM / PostgreSQL 驱动 | `typeorm` 0.3.31、`pg` 8.23.1 |
-| DTO 校验与图片处理 | `zod` 4.6.7、`sharp` 0.34.5 |
-| NestJS 运行时依赖 | `reflect-metadata` 0.2.2、`rxjs` 7.8.2 |
-| 开发类型 | `@types/express` 5.0.6、`@types/node` 24.19.4、`@types/pg` 8.23.1 |
-| 测试 | Node.js 内置 `node:test`、真实 PostgreSQL 18 和 HTTP 端到端测试 |
+| 用途                  | 组件与版本                                                                    |
+| --------------------- | ----------------------------------------------------------------------------- |
+| 运行时与工作区        | Node.js 24（本地验证 24.18.0）、pnpm 11.17.0                                  |
+| TypeScript            | `typescript` 5.9.3（Node16 模块解析，编译为 CommonJS）                        |
+| HTTP 与依赖注入       | `@nestjs/common`、`@nestjs/core`、`@nestjs/platform-express` 11.2.12          |
+| 数据库                | PostgreSQL 18.6、pgvector 0.8.7（`pgvector/pgvector:pg18-trixie`，Debian 13） |
+| ORM / PostgreSQL 驱动 | `typeorm` 0.3.31、`pg` 8.23.1                                                 |
+| DTO 校验与图片处理    | `zod` 4.6.7、`sharp` 0.34.5                                                   |
+| NestJS 运行时依赖     | `reflect-metadata` 0.2.2、`rxjs` 7.8.2                                        |
+| 开发类型              | `@types/express` 5.0.6、`@types/node` 24.19.4、`@types/pg` 8.23.1             |
+| 测试                  | Node.js 内置 `node:test`、真实 PostgreSQL 18 和 HTTP 端到端测试               |
 
-- 本地默认连接已有 `pgvector-18-trixie` 容器的 `127.0.0.1:5432/veilora`。连接信息只从 `apps/api/.env` 或进程环境注入。不得使用其他项目的库或超级用户账号作为 Veilora API 的运行时连接。
+- 本地默认连接已有 `pgvector-18-trixie` 容器的 `127.0.0.1:5432/veilora`。连接信息只从 `apps/server/.env` 或进程环境注入。不得使用其他项目的库或超级用户账号作为 Veilora API 的运行时连接。
 - `src/database/data-source.ts` 配置 TypeORM；实体映射在 `src/database/entities.ts`，版本化 SQL 由 `src/database/migrations/` 中的 TypeORM 迁移管理。保留组合外键、检查约束、`NULLS NOT DISTINCT` 等 PostgreSQL 约束。禁止 `synchronize` 和在 API 启动时自动迁移。
 - `pnpm db:migrate` 显式应用迁移。用 `pnpm db:create src/database/migrations/<Name>` 创建迁移模板并手写、审查 SQL；不根据仅映射字段的实体自动生成数据库差异。种子入口为 `pnpm db:seed`。
 - 集成测试可通过 `TEST_DATABASE_URL` 使用单独具有 `CREATEDB` 权限的测试角色，只创建和删除临时测试库；应用角色不需要该权限。`vector` 扩展由数据库管理员或容器初始化 SQL 启用。
@@ -53,7 +53,7 @@
 
 ## 验收
 
-- 单元测试 `*.spec.ts` 紧邻被测代码；HTTP 端到端测试放 `apps/api/test/*.e2e-spec.ts`；数据库集成测试用真实 PostgreSQL 和实际迁移。
+- 单元测试 `*.spec.ts` 紧邻被测代码；HTTP 端到端测试放 `apps/server/test/*.e2e-spec.ts`；数据库集成测试用真实 PostgreSQL 和实际迁移。
 - 涉及管理员初始化时，验证全新正式实例不使用本地开发密码，并验证已有数据库上的重复初始化不覆盖管理员凭据。
 - 涉及后台会话时，验证刷新或其他请求不推迟到期时间，以及到期或主动退出后使用原会话直接请求受保护资源会被拒绝。
 - 涉及发布或图片时优先验证权限、手动暂停或图片失去资格后作品及旧展示图地址不可访问、恢复不会重新公开不符合资格的图，以及恢复不改写作品首次发布时间。

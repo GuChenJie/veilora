@@ -1,5 +1,5 @@
 {
-  "name": "@veilora/api",
+  "name": "@veilora/server",
   "private": true,
   "scripts": {
     "dev": "pnpm build && node --watch --env-file-if-exists=.env dist/main.js",
