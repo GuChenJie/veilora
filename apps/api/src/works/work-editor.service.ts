@@ -1,3 +1,4 @@
+import { In, MoreThanOrEqual } from "typeorm";
 import {
   BadRequestException,
   ConflictException,
@@ -5,7 +6,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { Database, type Transaction } from "../database/database.module";
 import {
@@ -18,15 +18,21 @@ import {
   operations,
   workProducts,
   works,
+  type Work,
   workStats,
   workTags,
   workTexts,
-} from "../database/schema";
+} from "../database/entities";
 import { ProductsService } from "../products/products.service";
 import { TagsService } from "../tags/tags.service";
 import type { imageDto, linkDto, setDto, textDto } from "./dto/work.dto";
 import { MediaService } from "./media.service";
-import { hasApproval, releaseCandidate, reviewIdentity, type Target } from "./release";
+import {
+  hasApproval,
+  releaseCandidate,
+  reviewIdentity,
+  type Target,
+} from "./release";
 
 @Injectable()
 export class WorkEditorService {
@@ -39,54 +45,67 @@ export class WorkEditorService {
 
   private async locked<T>(
     workId: string,
-    callback: (tx: Transaction, work: typeof works.$inferSelect) => Promise<T>,
+    callback: (tx: Transaction, work: Work) => Promise<T>,
   ) {
-    return this.database.db.transaction(async (tx) => {
+    return this.database.manager.transaction(async (tx) => {
       const [work] = await tx
-        .select()
-        .from(works)
-        .where(eq(works.id, workId))
-        .for("update");
+        .getRepository(works)
+        .createQueryBuilder("works")
+        .where("works.id = :workId")
+        .setParameters({ workId })
+        .setLock("pessimistic_write")
+        .getMany();
       if (!work) throw new NotFoundException();
       return callback(tx, work);
     });
   }
   async create(userId: string) {
-    const [work] = await this.database.db
-      .insert(works)
-      .values({ publisherUserId: userId })
-      .returning({ id: works.id });
-    return work;
+    const result = await this.database.manager
+      .getRepository(works)
+      .insert({ publisherUserId: userId });
+    return { id: result.identifiers[0].id as string };
   }
   async list() {
-    return this.database.db
-      .select({
-        id: works.id,
-        status: works.status,
-        firstPublishedAt: works.firstPublishedAt,
-        title: sql<string>`coalesce((select title from work_text where work_id = ${works.id} and slot = 'draft'), (select title from work_text where work_id = ${works.id} and slot = 'public'), '')`,
-        detailViews: sql<number>`coalesce(${workStats.detailViews}, 0)`.mapWith(
-          Number,
-        ),
-        recommendationClicks:
-          sql<number>`coalesce(${workStats.recommendationClicks}, 0)`.mapWith(
-            Number,
-          ),
-      })
-      .from(works)
-      .leftJoin(workStats, eq(works.id, workStats.workId))
-      .orderBy(desc(works.createdAt), works.id);
+    return this.database.manager
+      .getRepository(works)
+      .createQueryBuilder("works")
+      .select("works.id", "id")
+      .addSelect("works.status", "status")
+      .addSelect("works.firstPublishedAt", "firstPublishedAt")
+      .addSelect(
+        "coalesce((select title from work_text where work_id = works.id and slot = 'draft'), (select title from work_text where work_id = works.id and slot = 'public'), '')",
+        "title",
+      )
+      .addSelect(
+        "(coalesce(workStats.detailViews, 0))::double precision",
+        "detailViews",
+      )
+      .addSelect(
+        "(coalesce(workStats.recommendationClicks, 0))::double precision",
+        "recommendationClicks",
+      )
+      .leftJoin(
+        workStats.options.name,
+        "workStats",
+        "works.id = workStats.workId",
+      )
+      .orderBy("works.createdAt", "DESC")
+      .addOrderBy("works.id", "ASC")
+      .getRawMany<{
+        id: string;
+        status: "draft" | "published" | "paused";
+        firstPublishedAt: Date | null;
+        title: string;
+        detailViews: number;
+        recommendationClicks: number;
+      }>();
   }
   get(workId: string) {
     return this.locked(workId, async (tx, work) => {
       const texts = await tx
-        .select()
-        .from(workTexts)
-        .where(eq(workTexts.workId, workId));
-      const sets = await tx
-        .select()
-        .from(imageSets)
-        .where(eq(imageSets.workId, workId));
+        .getRepository(workTexts)
+        .findBy({ workId: workId });
+      const sets = await tx.getRepository(imageSets).findBy({ workId: workId });
       const preview = (target: Target) => {
         const { text, set } = releaseCandidate(target, texts, sets);
         return { textId: text?.id ?? null, setId: set?.id ?? null };
@@ -102,9 +121,12 @@ export class WorkEditorService {
           texts.map(async (text) => ({
             ...text,
             alt: await tx
-              .select({ imageId: alts.imageId, text: alts.altText })
-              .from(alts)
-              .where(eq(alts.textId, text.id)),
+              .getRepository(alts)
+              .createQueryBuilder("alts")
+              .select("alts.imageId", "imageId")
+              .addSelect("alts.altText", "text")
+              .where("alts.textId = :textId", { textId: text.id })
+              .getRawMany<{ imageId: string; text: string }>(),
           })),
         ),
         sets: await Promise.all(
@@ -113,40 +135,31 @@ export class WorkEditorService {
             imageIds: await this.setIds(tx, set.id),
           })),
         ),
-        images: await tx
-          .select({
-            id: images.id,
-            source: images.source,
-            rights: images.rights,
-            sourceReference: images.sourceReference,
-            eligibility: images.eligibility,
-          })
-          .from(images)
-          .where(eq(images.workId, workId))
-          .orderBy(images.createdAt),
+        images: await tx.getRepository(images).find({
+          where: { workId: workId },
+          select: ["id", "source", "rights", "sourceReference", "eligibility"],
+          order: { createdAt: "ASC" },
+        }),
         tagIds: (
           await tx
-            .select({ id: workTags.tagId })
-            .from(workTags)
-            .where(eq(workTags.workId, workId))
+            .getRepository(workTags)
+            .createQueryBuilder("workTags")
+            .select("workTags.tagId", "id")
+            .where("workTags.workId = :workId")
+            .setParameters({ workId })
+            .getRawMany<{ id: string }>()
         ).map((row) => row.id),
         products: await Promise.all(
-          (
-            await tx
-              .select()
-              .from(workProducts)
-              .where(eq(workProducts.workId, workId))
-          ).map(async (link) => ({
-            productId: link.productId,
-            purpose: link.purpose,
-            images: await tx
-              .select({
-                imageId: imageProducts.imageId,
-                variantId: imageProducts.variantId,
-              })
-              .from(imageProducts)
-              .where(eq(imageProducts.workProductId, link.id)),
-          })),
+          (await tx.getRepository(workProducts).findBy({ workId: workId })).map(
+            async (link) => ({
+              productId: link.productId,
+              purpose: link.purpose,
+              images: await tx.getRepository(imageProducts).find({
+                where: { workProductId: link.id },
+                select: ["imageId", "variantId"],
+              }),
+            }),
+          ),
         ),
       };
     });
@@ -154,18 +167,20 @@ export class WorkEditorService {
   private async setIds(tx: Transaction, setId: string) {
     return (
       await tx
-        .select({ id: imageSetItems.imageId })
-        .from(imageSetItems)
-        .where(eq(imageSetItems.setId, setId))
-        .orderBy(imageSetItems.position)
+        .getRepository(imageSetItems)
+        .createQueryBuilder("imageSetItems")
+        .select("imageSetItems.imageId", "id")
+        .where("imageSetItems.setId = :setId")
+        .setParameters({ setId })
+        .orderBy("imageSetItems.position", "ASC")
+        .getRawMany<{ id: string }>()
     ).map((row) => row.id);
   }
   private async assertImages(tx: Transaction, workId: string, ids: string[]) {
     if (!ids.length) return;
     const rows = await tx
-      .select({ id: images.id })
-      .from(images)
-      .where(and(eq(images.workId, workId), inArray(images.id, ids)));
+      .getRepository(images)
+      .find({ where: { workId: workId, id: In(ids) }, select: ["id"] });
     if (rows.length !== ids.length)
       throw new BadRequestException(
         "Select distinct images belonging to this work",
@@ -178,30 +193,23 @@ export class WorkEditorService {
         workId,
         data.alt.map((item) => item.imageId),
       );
-      const [text] = await tx
-        .insert(workTexts)
-        .values({ workId, slot: "draft", title: data.title, body: data.body })
-        .onConflictDoUpdate({
-          target: [workTexts.workId, workTexts.slot],
-          set: {
-            title: data.title,
-            body: data.body,
-            revision: sql`${workTexts.revision} + 1`,
-          },
-        })
-        .returning();
-      await tx.delete(alts).where(eq(alts.textId, text.id));
+      const [text] = await tx.sql<{ id: string }[]>`
+        INSERT INTO work_text (work_id, slot, title, body)
+        VALUES (${workId}, 'draft', ${data.title}, ${data.body})
+        ON CONFLICT (work_id, slot) DO UPDATE
+        SET title = EXCLUDED.title, body = EXCLUDED.body, revision = work_text.revision + 1
+        RETURNING id
+      `;
+      await tx.getRepository(alts).delete({ textId: text.id });
       if (data.alt.length)
-        await tx
-          .insert(alts)
-          .values(
-            data.alt.map((item) => ({
-              workId,
-              textId: text.id,
-              imageId: item.imageId,
-              altText: item.text,
-            })),
-          );
+        await tx.getRepository(alts).insert(
+          data.alt.map((item) => ({
+            workId,
+            textId: text.id,
+            imageId: item.imageId,
+            altText: item.text,
+          })),
+        );
     });
   }
   saveSet(workId: string, data: z.infer<typeof setDto>) {
@@ -209,29 +217,23 @@ export class WorkEditorService {
       await this.assertImages(tx, workId, data.imageIds);
       if (data.coverImageId && !data.imageIds.includes(data.coverImageId))
         throw new BadRequestException("Cover must belong to the image set");
-      const [set] = await tx
-        .insert(imageSets)
-        .values({ workId, slot: "draft", coverImageId: data.coverImageId })
-        .onConflictDoUpdate({
-          target: [imageSets.workId, imageSets.slot],
-          set: {
-            coverImageId: data.coverImageId,
-            revision: sql`${imageSets.revision} + 1`,
-          },
-        })
-        .returning();
-      await tx.delete(imageSetItems).where(eq(imageSetItems.setId, set.id));
+      const [set] = await tx.sql<{ id: string }[]>`
+        INSERT INTO work_image_set (work_id, slot, cover_image_id)
+        VALUES (${workId}, 'draft', ${data.coverImageId})
+        ON CONFLICT (work_id, slot) DO UPDATE
+        SET cover_image_id = EXCLUDED.cover_image_id, revision = work_image_set.revision + 1
+        RETURNING id
+      `;
+      await tx.getRepository(imageSetItems).delete({ setId: set.id });
       if (data.imageIds.length)
-        await tx
-          .insert(imageSetItems)
-          .values(
-            data.imageIds.map((imageId, position) => ({
-              workId,
-              imageId,
-              position,
-              setId: set.id,
-            })),
-          );
+        await tx.getRepository(imageSetItems).insert(
+          data.imageIds.map((imageId, position) => ({
+            workId,
+            imageId,
+            position,
+            setId: set.id,
+          })),
+        );
     });
   }
   async upload(
@@ -242,8 +244,8 @@ export class WorkEditorService {
     const { outputs, ...image } = await this.media.prepare(bytes);
     try {
       return await this.locked(workId, async (tx) => {
-        await tx.insert(images).values({ ...image, ...data, workId });
-        await tx.insert(derivatives).values(outputs);
+        await tx.getRepository(images).insert({ ...image, ...data, workId });
+        await tx.getRepository(derivatives).insert(outputs);
         return { id: image.id };
       });
     } catch (error) {
@@ -252,40 +254,43 @@ export class WorkEditorService {
     }
   }
   async original(workId: string, imageId: string) {
-    const [image] = await this.database.db
-      .select()
-      .from(images)
-      .where(and(eq(images.id, imageId), eq(images.workId, workId)));
+    const [image] = await this.database.manager
+      .getRepository(images)
+      .findBy({ id: imageId, workId: workId });
     if (!image) throw new NotFoundException();
     return this.media.stream(image.originalKey, image.mime);
   }
   private async affectImage(
     tx: Transaction,
-    work: typeof works.$inferSelect,
+    work: Work,
     imageId: string,
     reason: string,
     revoke: boolean,
   ) {
     const affected = await tx
-      .select({ id: imageSets.id, slot: imageSets.slot })
-      .from(imageSets)
-      .innerJoin(imageSetItems, eq(imageSetItems.setId, imageSets.id))
-      .where(eq(imageSetItems.imageId, imageId));
+      .getRepository(imageSets)
+      .createQueryBuilder("imageSets")
+      .select("imageSets.id", "id")
+      .addSelect("imageSets.slot", "slot")
+      .innerJoin(
+        imageSetItems.options.name,
+        "imageSetItems",
+        "imageSetItems.setId = imageSets.id",
+      )
+      .where("imageSetItems.imageId = :imageId")
+      .setParameters({ imageId })
+      .getRawMany<{ id: string; slot: "public" | "draft" }>();
     if (affected.length)
       await tx
-        .update(imageSets)
-        .set({ revision: sql`${imageSets.revision} + 1` })
-        .where(
-          inArray(
-            imageSets.id,
-            affected.map((row) => row.id),
-          ),
+        .getRepository(imageSets)
+        .update(
+          { id: In(affected.map((row) => row.id)) },
+          { revision: () => '"revision" + 1' },
         );
     if (revoke) {
       await tx
-        .update(images)
-        .set({ publicKey: null })
-        .where(eq(images.id, imageId));
+        .getRepository(images)
+        .update({ id: imageId }, { publicKey: null });
       if (affected.some((row) => row.slot === "public"))
         await this.recordPause(tx, work, { imageId, reason });
     }
@@ -293,9 +298,8 @@ export class WorkEditorService {
   updateImage(workId: string, imageId: string, data: z.infer<typeof imageDto>) {
     return this.locked(workId, async (tx, work) => {
       const [current] = await tx
-        .select()
-        .from(images)
-        .where(and(eq(images.workId, workId), eq(images.id, imageId)));
+        .getRepository(images)
+        .findBy({ workId: workId, id: imageId });
       if (!current) throw new NotFoundException();
       if (
         current.source === data.source &&
@@ -305,19 +309,21 @@ export class WorkEditorService {
         return;
       if ((current.source === "ai") !== (data.source === "ai")) {
         const [placement] = await tx
-          .select({ id: imageProducts.imageId })
-          .from(imageProducts)
-          .where(eq(imageProducts.imageId, imageId))
-          .limit(1);
+          .getRepository(imageProducts)
+          .createQueryBuilder("imageProducts")
+          .select("imageProducts.imageId", "id")
+          .where("imageProducts.imageId = :imageId")
+          .setParameters({ imageId })
+          .limit(1)
+          .getRawMany<{ id: string }>();
         if (placement)
           throw new ConflictException(
             "Remove the image product references before changing its AI source",
           );
       }
       await tx
-        .update(images)
-        .set({ ...data, eligibility: "pending" })
-        .where(eq(images.id, imageId));
+        .getRepository(images)
+        .update({ id: imageId }, { ...data, eligibility: "pending" });
       await this.affectImage(
         tx,
         work,
@@ -335,18 +341,16 @@ export class WorkEditorService {
   ) {
     return this.locked(workId, async (tx, work) => {
       const [image] = await tx
-        .select()
-        .from(images)
-        .where(and(eq(images.workId, workId), eq(images.id, imageId)));
+        .getRepository(images)
+        .findBy({ workId: workId, id: imageId });
       if (!image) throw new NotFoundException();
       if (result === "approved" && image.rights !== "cleared")
         throw new ConflictException(
           "Image authorization must be confirmed first",
         );
       await tx
-        .update(images)
-        .set({ eligibility: result })
-        .where(eq(images.id, imageId));
+        .getRepository(images)
+        .update({ id: imageId }, { eligibility: result });
       await this.affectImage(
         tx,
         work,
@@ -354,41 +358,42 @@ export class WorkEditorService {
         "Image failed review",
         result === "rejected",
       );
-      await tx
-        .insert(operations)
-        .values({
-          workId,
-          imageId,
-          actorUserId,
-          action: "review",
-          target: "image",
-          result,
-          reviewCycle: work.reviewCycle,
-        });
+      await tx.getRepository(operations).insert({
+        workId,
+        imageId,
+        actorUserId,
+        action: "review",
+        target: "image",
+        result,
+        reviewCycle: work.reviewCycle,
+      });
     });
   }
   private async candidate(tx: Transaction, workId: string, target: Target) {
-    const texts = await tx
-      .select()
-      .from(workTexts)
-      .where(eq(workTexts.workId, workId));
-    const sets = await tx
-      .select()
-      .from(imageSets)
-      .where(eq(imageSets.workId, workId));
+    const texts = await tx.getRepository(workTexts).findBy({ workId: workId });
+    const sets = await tx.getRepository(imageSets).findBy({ workId: workId });
     const { text, set } = releaseCandidate(target, texts, sets);
     const members =
       target !== "text" && set
         ? await tx
-            .select({
-              id: images.id,
-              rights: images.rights,
-              eligibility: images.eligibility,
-              publicKey: images.publicKey,
-            })
-            .from(imageSetItems)
-            .innerJoin(images, eq(imageSetItems.imageId, images.id))
-            .where(eq(imageSetItems.setId, set.id))
+            .getRepository(imageSetItems)
+            .createQueryBuilder("imageSetItems")
+            .select("images.id", "id")
+            .addSelect("images.rights", "rights")
+            .addSelect("images.eligibility", "eligibility")
+            .addSelect("images.publicKey", "publicKey")
+            .innerJoin(
+              images.options.name,
+              "images",
+              "imageSetItems.imageId = images.id",
+            )
+            .where("imageSetItems.setId = :setId", { setId: set.id })
+            .getRawMany<{
+              id: string;
+              rights: "unknown" | "cleared" | "denied";
+              eligibility: "pending" | "approved" | "rejected";
+              publicKey: string | null;
+            }>()
         : [];
     return { text, set, members };
   }
@@ -425,32 +430,28 @@ export class WorkEditorService {
         this.validateCandidate(candidate, target);
         if (work.status === "paused" && target === "work") {
           const [pause] = await tx
-            .select({
-              imageId: operations.imageId,
-              cycle: operations.reviewCycle,
-            })
-            .from(operations)
+            .getRepository(operations)
+            .createQueryBuilder("operations")
+            .select("operations.imageId", "imageId")
+            .addSelect("operations.reviewCycle", "cycle")
             .where(
-              and(
-                eq(operations.workId, workId),
-                eq(operations.action, "pause"),
-              ),
+              "operations.workId = :workId AND operations.action = 'pause'",
+              { workId },
             )
-            .orderBy(desc(operations.id))
-            .limit(1);
+            .orderBy("operations.id", "DESC")
+            .limit(1)
+            .getRawMany<{ imageId: string | null; cycle: number }>();
           if (pause?.imageId) {
-            const reviewed = await tx
-              .select({ imageId: operations.imageId })
-              .from(operations)
-              .where(
-                and(
-                  eq(operations.workId, workId),
-                  gte(operations.reviewCycle, pause.cycle),
-                  eq(operations.target, "image"),
-                  eq(operations.action, "review"),
-                  eq(operations.result, "approved"),
-                ),
-              );
+            const reviewed = await tx.getRepository(operations).find({
+              where: {
+                workId: workId,
+                reviewCycle: MoreThanOrEqual(pause.cycle),
+                target: "image",
+                action: "review",
+                result: "approved",
+              },
+              select: ["imageId"],
+            });
             if (
               candidate.members.some(
                 (image) => !reviewed.some((row) => row.imageId === image.id),
@@ -462,17 +463,15 @@ export class WorkEditorService {
           }
         }
       }
-      await tx
-        .insert(operations)
-        .values({
-          workId,
-          actorUserId,
-          target,
-          action: "review",
-          result,
-          reviewCycle: work.reviewCycle,
-          ...reviewIdentity(target, candidate),
-        });
+      await tx.getRepository(operations).insert({
+        workId,
+        actorUserId,
+        target,
+        action: "review",
+        result,
+        reviewCycle: work.reviewCycle,
+        ...reviewIdentity(target, candidate),
+      });
     });
   }
   publish(workId: string, actorUserId: string, target: Target) {
@@ -492,82 +491,69 @@ export class WorkEditorService {
         (target === "images" && candidate.set?.slot !== "draft")
       )
         throw new ConflictException("No draft to publish");
-      const reviews = await tx
-        .select()
-        .from(operations)
-        .where(
-          and(
-            eq(operations.workId, workId),
-            eq(operations.reviewCycle, work.reviewCycle),
-            eq(operations.action, "review"),
-          ),
-        )
-        .orderBy(desc(operations.id));
+      const reviews = await tx.getRepository(operations).find({
+        where: {
+          workId: workId,
+          reviewCycle: work.reviewCycle,
+          action: "review",
+        },
+        order: { id: "DESC" },
+      });
       if (!hasApproval(target, candidate, reviews))
         throw new ConflictException(
           "Approve the current revision before publishing",
         );
       if (target !== "images" && candidate.text?.slot === "draft") {
         await tx
-          .delete(workTexts)
-          .where(
-            and(eq(workTexts.workId, workId), eq(workTexts.slot, "public")),
-          );
+          .getRepository(workTexts)
+          .delete({ workId: workId, slot: "public" });
         await tx
-          .update(workTexts)
-          .set({ slot: "public" })
-          .where(eq(workTexts.id, candidate.text.id));
+          .getRepository(workTexts)
+          .update({ id: candidate.text.id }, { slot: "public" });
       }
       if (target !== "text" && candidate.set) {
         if (candidate.set.slot === "draft") {
           await tx
-            .delete(imageSets)
-            .where(
-              and(eq(imageSets.workId, workId), eq(imageSets.slot, "public")),
-            );
+            .getRepository(imageSets)
+            .delete({ workId: workId, slot: "public" });
           await tx
-            .update(imageSets)
-            .set({ slot: "public" })
-            .where(eq(imageSets.id, candidate.set.id));
+            .getRepository(imageSets)
+            .update({ id: candidate.set.id }, { slot: "public" });
         }
         for (const image of candidate.members)
           if (!image.publicKey)
             await tx
-              .update(images)
-              .set({ publicKey: randomUUID() })
-              .where(eq(images.id, image.id));
+              .getRepository(images)
+              .update({ id: image.id }, { publicKey: randomUUID() });
       }
-      await tx
-        .update(works)
-        .set({
+      await tx.getRepository(works).update(
+        { id: workId },
+        {
           status: "published",
           firstPublishedAt: work.firstPublishedAt ?? new Date(),
-        })
-        .where(eq(works.id, workId));
-      await tx
-        .insert(operations)
-        .values({
-          workId,
-          actorUserId,
-          target,
-          action: work.status === "paused" ? "restore" : "publish",
-          result: "success",
-          reviewCycle: work.reviewCycle,
-          ...reviewIdentity(target, candidate),
-        });
+        },
+      );
+      await tx.getRepository(operations).insert({
+        workId,
+        actorUserId,
+        target,
+        action: work.status === "paused" ? "restore" : "publish",
+        result: "success",
+        reviewCycle: work.reviewCycle,
+        ...reviewIdentity(target, candidate),
+      });
     });
   }
   private async recordPause(
     tx: Transaction,
-    work: typeof works.$inferSelect,
+    work: Work,
     detail: { actorUserId: string } | { imageId: string; reason: string },
   ) {
     const reviewCycle = work.reviewCycle + 1;
     await tx
-      .update(works)
-      .set({ status: "paused", reviewCycle })
-      .where(eq(works.id, work.id));
-    await tx.insert(operations).values({
+      .getRepository(works)
+      .update({ id: work.id }, { status: "paused", reviewCycle });
+    await tx.getRepository(operations).insert({
       ...detail,
       workId: work.id,
       target: "work",
@@ -596,19 +582,15 @@ export class WorkEditorService {
         ).size !== data.products.length
       )
         throw new BadRequestException("Duplicate product purpose");
-      await tx.delete(workTags).where(eq(workTags.workId, workId));
+      await tx.getRepository(workTags).delete({ workId: workId });
       if (data.tagIds.length)
         await tx
-          .insert(workTags)
-          .values(data.tagIds.map((tagId) => ({ workId, tagId })));
+          .getRepository(workTags)
+          .insert(data.tagIds.map((tagId) => ({ workId, tagId })));
       const existing = await tx
-        .select({
-          productId: workProducts.productId,
-          purpose: workProducts.purpose,
-        })
-        .from(workProducts)
-        .where(eq(workProducts.workId, workId));
-      await tx.delete(workProducts).where(eq(workProducts.workId, workId));
+        .getRepository(workProducts)
+        .find({ where: { workId: workId }, select: ["productId", "purpose"] });
+      await tx.getRepository(workProducts).delete({ workId: workId });
       for (const row of data.products) {
         const alreadyLinked = existing.some(
           (link) =>
@@ -628,15 +610,14 @@ export class WorkEditorService {
           workId,
           row.images.map((item) => item.imageId),
         );
-        const [link] = await tx
-          .insert(workProducts)
-          .values({ workId, productId: row.productId, purpose: row.purpose })
-          .returning();
+        const link = await tx
+          .getRepository(workProducts)
+          .insert({ workId, productId: row.productId, purpose: row.purpose });
+        const workProductId = link.identifiers[0].id as string;
         for (const image of row.images) {
           const [asset] = await tx
-            .select({ source: images.source })
-            .from(images)
-            .where(eq(images.id, image.imageId));
+            .getRepository(images)
+            .find({ where: { id: image.imageId }, select: ["source"] });
           if ((asset.source === "ai") !== (row.purpose === "ai_reference"))
             throw new BadRequestException(
               "Product purpose must match the image source",
@@ -647,21 +628,18 @@ export class WorkEditorService {
               row.productId,
               image.variantId,
             );
-          await tx
-            .insert(imageProducts)
-            .values({
-              ...image,
-              workId,
-              workProductId: link.id,
-              productId: row.productId,
-            });
+          await tx.getRepository(imageProducts).insert({
+            ...image,
+            workId,
+            workProductId,
+            productId: row.productId,
+          });
         }
       }
       // Changing the draft associations invalidates an earlier complete-work review.
       await tx
-        .update(works)
-        .set({ reviewCycle: work.reviewCycle + 1 })
-        .where(eq(works.id, workId));
+        .getRepository(works)
+        .update({ id: workId }, { reviewCycle: work.reviewCycle + 1 });
     });
   }
 }

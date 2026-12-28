@@ -64,7 +64,7 @@
 - 包脚、露趾、踩脚、无脚和夹趾属于脚部结构，不改变商品主要类别；包脚按是否有预成形的脚部轮廓区分有脚型和无脚型，并独立记录是否有脚尖加固。
 - 商品可以关联多个结构化供货渠道；供货条件与报价不改变商品身份。经营主体独立维护，渠道可不关联主体。首发不录入或展示商品购买链接，不做购买市场上架；库存、订单、联盟转化、B2B 询盘不纳入当前图片浏览流程。
 - 渠道、经营主体、商品供货关系和报价的后台管理留待后续迭代。首发的商品建档、作品关联和发布均不依赖供货资料。
-- 已确认使用单仓库的 `pnpm workspace` 管理公开前台、管理后台和 API 服务三个独立应用。NestJS API 服务使用 PostgreSQL、`pg`、Drizzle ORM 和 Drizzle Kit，仅 API 服务直接访问数据库。[首发技术选型](veilora-technical-stack.md)记录数据库选型、测试与部署建议；本阶段不初始化工程。
+- 已确认使用单仓库的 `pnpm workspace` 管理公开前台、管理后台和 API 服务三个独立应用。NestJS API 服务使用 PostgreSQL、`pg` 和 TypeORM，仅 API 服务直接访问数据库。[首发技术选型](veilora-technical-stack.md)记录数据库选型、测试与部署建议；本阶段不初始化工程。
 - 管理后台采用 React + Vite + TypeScript，从 TailAdmin 官方 React 免费版选用首版所需的布局及组件。参见[首发技术选型](veilora-technical-stack.md#布局与后台模板)。
 - 首版同机部署三个应用，设公网和私网两个 HTTPS 入口。公网不转发管理接口，私网管理入口仍需管理员登录；不额外拆一套 NestJS 服务。具体入口配置与验收见[首版部署与入口](veilora-technical-stack.md#首版部署与入口)。
 - 图片原图与展示图存放在服务器私有的持久化目录。PostgreSQL 与图片目录成套做异机备份，恢复时共同校验。见[图片存储与备份恢复](veilora-technical-stack.md#图片存储与备份恢复)。

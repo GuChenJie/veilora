@@ -4,7 +4,7 @@ import {
   productPurpose,
   rightsStatus,
   sourceKind,
-} from "../../database/schema";
+} from "../../database/entities";
 
 export const id = z.uuid();
 const uniqueIds = z
@@ -23,8 +23,8 @@ export const setDto = z.strictObject({
   coverImageId: id.nullable(),
 });
 export const imageDto = z.strictObject({
-  source: z.enum(sourceKind.enumValues),
-  rights: z.enum(rightsStatus.enumValues),
+  source: z.enum(sourceKind),
+  rights: z.enum(rightsStatus),
   sourceReference: z.string().trim().max(1000).nullable(),
 });
 export const reviewDto = z.strictObject({
@@ -41,7 +41,7 @@ export const linkDto = z.strictObject({
     .array(
       z.strictObject({
         productId: id,
-        purpose: z.enum(productPurpose.enumValues),
+        purpose: z.enum(productPurpose),
         images: z
           .array(z.strictObject({ imageId: id, variantId: id.nullable() }))
           .max(100),
@@ -49,7 +49,7 @@ export const linkDto = z.strictObject({
     )
     .max(100),
 });
-export const kindDto = z.enum(derivativeKind.enumValues);
+export const kindDto = z.enum(derivativeKind);
 export const eventDto = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("view") }),
   z.strictObject({ type: z.literal("recommendation"), targetId: id }),

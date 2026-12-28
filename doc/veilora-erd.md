@@ -1,6 +1,6 @@
 # Veilora 首版 ER 图
 
-本文把已确认的首版需求映射到 PostgreSQL 的逻辑实体、基数和约束，供 Drizzle schema、发布状态表及 API 契约使用。图中 `PK`、`FK`、`UK` 分别表示主键、外键和唯一键。跨图引用的实体可只画主键。复合约束和跨记录规则在图下列出。字段名和类型作为迁移设计的起点。[首发需求](veilora-mvp.md) · [设计核查](veilora-design-review.md) · [技术选型](veilora-technical-stack.md)
+本文把已确认的首版需求映射到 PostgreSQL 的逻辑实体、基数和约束，供 TypeORM 实体和迁移、发布状态表及 API 契约使用。图中 `PK`、`FK`、`UK` 分别表示主键、外键和唯一键。跨图引用的实体可只画主键。复合约束和跨记录规则在图下列出。字段名和类型作为迁移设计的起点。[首发需求](veilora-mvp.md) · [设计核查](veilora-design-review.md) · [技术选型](veilora-technical-stack.md)
 
 ## 穿搭作品、文案和图片
 

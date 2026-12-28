@@ -1,13 +1,11 @@
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { Database } from "./database.module";
+import { createDataSource } from "./data-source";
 
 async function main() {
-  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
-  const database = new Database();
+  const dataSource = await createDataSource().initialize();
   try {
-    await migrate(database.db, { migrationsFolder: "./drizzle" });
+    await dataSource.runMigrations();
   } finally {
-    await database.onApplicationShutdown();
+    await dataSource.destroy();
   }
 }
 void main().catch((error) => {

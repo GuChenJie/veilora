@@ -11,17 +11,16 @@ import { Pool } from "pg";
 import sharp from "sharp";
 import { AppModule } from "../src/app.module";
 
-// The fixture creates its own database and media directory to keep development data untouched.
+// The fixture creates a disposable database and media directory. Use a dedicated CREATEDB role.
 test(
   "works, media, authorization, and product specifications over HTTP",
   { timeout: 90_000 },
   async (t) => {
-    assert.ok(
-      process.env.DATABASE_URL,
-      "DATABASE_URL is required for integration tests",
-    );
+    const integrationUrl =
+      process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
+    assert.ok(integrationUrl, "Set TEST_DATABASE_URL for integration tests");
     const databaseName = `veilora_test_${randomUUID().replaceAll("-", "")}`;
-    const databaseUrl = new URL(process.env.DATABASE_URL);
+    const databaseUrl = new URL(integrationUrl);
     const controlUrl = databaseUrl.href;
     const control = new Pool({ connectionString: controlUrl });
     t.after(() => control.end());
@@ -231,7 +230,10 @@ test(
     const previewImageIds = (setId: string) =>
       editor.sets.find((row: { id: string }) => row.id === setId)?.imageIds;
     assert.equal(previewTitle(editor.previews.text.textId), "作品文案更新");
-    assert.deepEqual(previewImageIds(editor.previews.text.setId), [photo, extra]);
+    assert.deepEqual(previewImageIds(editor.previews.text.setId), [
+      photo,
+      extra,
+    ]);
     assert.equal(previewTitle(editor.previews.images.textId), "作品原文已修订");
     assert.deepEqual(previewImageIds(editor.previews.images.setId), [photo]);
     await review(path, "text");
@@ -363,6 +365,41 @@ test(
         product.sizes[variant.size]?.label === "L",
     );
     assert.ok(selected);
+    const renamed = await (
+      await request(200, `${admin}/brands/${brandId}`, "PUT", {
+        displayName: "Updated Fixture Brand",
+        aliases: ["Unique Search Alias"],
+      })
+    ).json();
+    assert.deepEqual(renamed, {
+      id: brandId,
+      displayName: "Updated Fixture Brand",
+    });
+    const searchResults = await (
+      await request(200, `${admin}/products?q=Unique%20Search%20Alias`)
+    ).json();
+    assert.deepEqual(
+      searchResults.map(({ id }: { id: string }) => id),
+      [productId],
+    );
+    assert.equal(searchResults[0].brand, renamed.displayName);
+
+    const { archivedAt, ...savedSpecifications } = product;
+    await request(200, `${admin}/products/${productId}`, "PUT", {
+      ...savedSpecifications,
+      design: { waistband: "present" },
+    });
+    const updated = await (
+      await request(200, `${admin}/products/${productId}`)
+    ).json();
+    assert.deepEqual(updated.variants, product.variants);
+    assert.deepEqual(updated.design, { waistband: "present" });
+    assert.equal(
+      updated.sizes.find(({ label }: { label: string }) => label === "L")
+        .ranges[0].heightMinCm,
+      162,
+    );
+
     const { id: anotherProductId } = await (
       await request(201, `${admin}/products`, "POST", {
         ...data,

@@ -11,7 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:integration": "pnpm --filter @veilora/api test:integration",
-    "db:generate": "pnpm --filter @veilora/api db:generate",
+    "db:create": "pnpm --filter @veilora/api db:create",
     "db:migrate": "pnpm --filter @veilora/api db:migrate",
     "db:seed": "pnpm --filter @veilora/api db:seed"
   },

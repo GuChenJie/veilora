@@ -10,7 +10,7 @@
 | --- | --- |
 | `apps/web` | Next.js 公开站，负责首页、分页、作品详情、界面与标签双语展示及作品原文 SEO。 |
 | `apps/admin` | 独立的管理后台，负责逐套上传、排图、预览、审核和商品录入。使用 React + Vite + TypeScript，选用 TailAdmin 官方 React 免费版的组件。 |
-| `apps/api` | NestJS 服务，统一负责管理员鉴权、发布规则、媒体访问、推荐和统计。首版搭配 PostgreSQL、`pg`、Drizzle ORM 和 Drizzle Kit；仅 API 服务直接访问数据库。 |
+| `apps/api` | NestJS 服务，统一负责管理员鉴权、发布规则、媒体访问、推荐和统计。首版搭配 PostgreSQL、`pg` 和 TypeORM；仅 API 服务直接访问数据库。 |
 
 后台仅通过私有网络访问，使用预置管理员的账号密码登录；初始密码、迁移时保留凭据及登录有效期见[用户与角色设计](veilora-admin-access.md)。首版不做密码找回或重置。后续仍需确认 API 契约与共享包、界面语言偏好的存储实现，以及媒体交付实现和备份周期、测试和部署。OpenAPI 客户端为待确认建议。未公开作品详情必须返回真实 HTTP 404；作品暂停或图片失去公开资格后，旧展示图地址必须不可访问。
 
@@ -30,9 +30,9 @@ AI 辅助开发遵循[仓库工程约定](../AGENTS.md)以及[公开站](../apps
 ### PostgreSQL 与 ORM
 
 - 已确认：`apps/api` 用 PostgreSQL 和 ORM。`apps/web`、`apps/admin` 只通过 API 读取和变更数据，不持有数据库凭据，也不直接导入数据库表模型。
-- 已确认：`pg`（node-postgres）做驱动和连接池，Drizzle ORM 定义 TypeScript schema 和查询，Drizzle Kit 生成和应用版本化 SQL 迁移。
-- 建议把 schema 与迁移文件纳入 `apps/api` 并随仓库管理。开发、CI 数据库集成测试和生产使用同一 PostgreSQL 主版本；集成测试运行实际迁移。生产部署通过单独步骤应用已审查的迁移，不在应用启动时自动改表。
-- 已确认 `pgvector` 部署约定：自建 Docker 数据库时，使用包含 `pgvector` 的 PostgreSQL 镜像并启用扩展；使用托管数据库时，把支持 `pgvector` 列为选型要求，首版无需提前启用。部署方式、PostgreSQL 主版本与依赖版本仍待确认。
+- 已确认：`pg`（node-postgres）提供驱动，TypeORM 管理连接、实体映射、查询、事务和版本化迁移。具体版本见 [API 工程约定](../apps/api/AGENTS.md#技术栈与版本)。
+- 实体与迁移纳入 `apps/api` 随仓库管理。本地开发和集成测试使用 PostgreSQL 18，集成测试运行实际迁移。生产部署通过单独步骤应用已审查的迁移，不在应用启动时自动改表。
+- 已确认 `pgvector` 部署约定：自建 Docker 数据库时，使用包含 `pgvector` 的 PostgreSQL 镜像并启用扩展；使用托管数据库时，把支持 `pgvector` 列为选型要求，首版无需提前启用。生产部署方式与数据库主版本仍待确认。
 - 首版推荐沿用标签 ID 匹配和首次发布时间排序，不建向量表或索引，不生成向量。未来引入向量检索时，再决定向量模型、维度、历史数据回填和索引。
 - 已启用扩展的环境在恢复备份、迁移或升级数据库前，须核对目标环境的扩展兼容性，并在测试环境验证恢复或升级。
 

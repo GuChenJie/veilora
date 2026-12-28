@@ -3,7 +3,7 @@ import {
   dimensionStatus,
   glossGrade,
   gussetScope,
-} from "../../database/schema";
+} from "../../database/entities";
 import { categoryCodes, fiberCodes } from "../catalog";
 
 const label = z.string().trim().min(1).max(200);
@@ -12,7 +12,7 @@ const rank = z.enum(["low", "medium", "high"]).optional();
 const state = z.enum(["yes", "no", "unknown", "not_applicable"]).optional();
 const number = z.number().finite();
 const id = z.uuid();
-const gloss = z.enum(glossGrade.enumValues).nullish();
+const gloss = z.enum(glossGrade).nullish();
 const range = z
   .strictObject({
     heightMinCm: number.positive().max(300).nullish(),
@@ -41,8 +41,8 @@ export const productDto = z.strictObject({
   displayName: label.nullish(),
   categoryCode: z.enum(categoryCodes),
   gloss,
-  colorStatus: z.enum(dimensionStatus.enumValues),
-  sizeStatus: z.enum(dimensionStatus.enumValues),
+  colorStatus: z.enum(dimensionStatus),
+  sizeStatus: z.enum(dimensionStatus),
   description: z
     .strictObject({
       sheerness: z.enum(["sheer", "semi_sheer", "opaque"]).optional(),
@@ -145,7 +145,7 @@ export const productDto = z.strictObject({
   gussets: z
     .array(
       z.strictObject({
-        scope: z.enum(gussetScope.enumValues),
+        scope: z.enum(gussetScope),
         index: z.number().int().nonnegative().nullable(),
         attributes: z.strictObject({
           presence: state,

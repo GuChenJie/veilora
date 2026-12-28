@@ -48,6 +48,6 @@ apps/api/
 
 - **按职责拆分，不按文件数量拆分。** 示例里 `account/` 和 `preferences/` 各有独立的持久化职责，可以分别组装；简单的 `profile/` 由 `UsersModule` 注册 controller 和 service。不强制每个目录都有 module，也不为简单流程自动加 repository 或 lookup service。
 - **Controller 不决定业务结果。** 它接收 HTTP 请求、使用本功能的 DTO、调用 service 并返回响应。比如发布作品能否通过由发布逻辑判断，不分别写在公开站、后台或多个 controller 中。
-- **Repository 围绕业务查询组织。** 当查询、写入或存储职责需要独立维护时，按功能封装 Drizzle 访问。不生成通用 CRUD 基类，也不把 Repository 每个方法机械包装成同名的 Service 方法。SQL 迁移仍集中在 `apps/api` 管理，具体路径在工程初始化时确定。
+- **Repository 围绕业务查询组织。** 当查询、写入或存储职责需要独立维护时，按功能封装 TypeORM 访问。不生成通用 CRUD 基类，也不把 Repository 每个方法机械包装成同名的 Service 方法。SQL 迁移由 `apps/api/src/database/migrations/` 管理。
 - **跨模块共享明确的能力。** 例如鉴权需要账号查询时，依赖用户模块明确导出的查询 provider；`user-lookup.service.ts` 只有在确有独立查询职责时才建立。不引用对方的内部 repository，不为解除循环依赖而随意把业务规则挪入 `common/`。
 - **测试跟随行为。** Service 单测就近放置；HTTP 端到端测试在 `test/` 中按业务能力命名，使用 `*.e2e-spec.ts`。数据库查询、约束或事务的集成测试使用应用迁移后的真实 PostgreSQL，不用 SQLite 代替。参见 [NestJS Testing 文档](https://docs.nestjs.com/fundamentals/testing)。

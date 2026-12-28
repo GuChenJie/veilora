@@ -1,8 +1,7 @@
-import { eq, sql } from "drizzle-orm";
 import { hashPassword } from "../auth/password";
 import { vocabulary } from "../tags/vocabulary";
 import { categoryRows, fiberCodes } from "../products/catalog";
-import { Database } from "./database.module";
+import { createDataSource } from "./data-source";
 import {
   categories,
   credentials,
@@ -11,18 +10,17 @@ import {
   tags,
   users,
   works,
-} from "./schema";
+} from "./entities";
 
 async function main() {
-  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
-  const database = new Database();
+  const database = await createDataSource().initialize();
   try {
-    await database.db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(93156609)`);
-      if (!(await tx.select().from(credentials).limit(1)).length) {
+    await database.manager.transaction(async (tx) => {
+      await tx.query("SELECT pg_advisory_xact_lock(93156609)");
+      if (!(await tx.getRepository(credentials).exists())) {
         if (
-          (await tx.select().from(users).limit(1)).length ||
-          (await tx.select().from(works).limit(1)).length
+          (await tx.getRepository(users).exists()) ||
+          (await tx.getRepository(works).exists())
         )
           throw new Error("Admin can only be initialized on a new instance");
         const allowDefault =
@@ -37,47 +35,53 @@ async function main() {
           throw new Error(
             "Set INITIAL_ADMIN_PASSWORD (at least 12 characters) before initializing admin",
           );
-        const [owner] = await tx
-          .insert(users)
-          .values({ publicName: "Veilora" })
-          .returning();
-        await tx
-          .insert(credentials)
-          .values({
-            userId: owner.id,
-            loginName: "admin",
-            passwordHash: await hashPassword(password),
-          });
+        const owner = await tx
+          .getRepository(users)
+          .insert({ publicName: "Veilora" });
+        await tx.getRepository(credentials).insert({
+          userId: owner.identifiers[0].id,
+          loginName: "admin",
+          passwordHash: await hashPassword(password),
+        });
       }
       for (const [code, parentCode] of categoryRows)
         await tx
-          .insert(categories)
+          .getRepository(categories)
+          .createQueryBuilder()
+          .insert()
           .values({ code, parentCode })
-          .onConflictDoNothing();
+          .orIgnore()
+          .execute();
       await tx
-        .insert(fibers)
+        .getRepository(fibers)
+        .createQueryBuilder()
+        .insert()
         .values(fiberCodes.map((code) => ({ code })))
-        .onConflictDoNothing();
+        .orIgnore()
+        .execute();
       for (const [code, zh, en] of vocabulary) {
         await tx
-          .insert(tags)
+          .getRepository(tags)
+          .createQueryBuilder()
+          .insert()
           .values({ code, groupCode: code.split(".")[0] })
-          .onConflictDoNothing();
-        const [tag] = await tx
-          .select({ id: tags.id })
-          .from(tags)
-          .where(eq(tags.code, code));
+          .orIgnore()
+          .execute();
+        const tag = await tx.getRepository(tags).findOneByOrFail({ code });
         await tx
-          .insert(tagLabels)
+          .getRepository(tagLabels)
+          .createQueryBuilder()
+          .insert()
           .values([
             { tagId: tag.id, locale: "zh-CN", label: zh },
             { tagId: tag.id, locale: "en", label: en },
           ])
-          .onConflictDoNothing();
+          .orIgnore()
+          .execute();
       }
     });
   } finally {
-    await database.onApplicationShutdown();
+    await database.destroy();
   }
 }
 void main().catch((error) => {

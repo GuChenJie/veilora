@@ -1,5 +1,5 @@
+import { Not, IsNull } from "typeorm";
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, exists, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { Database, type Transaction } from "../database/database.module";
 import {
@@ -15,17 +15,23 @@ import {
   users,
   workProducts,
   works,
-  workStats,
   workTags,
   workTexts,
-} from "../database/schema";
+} from "../database/entities";
 import { ProductsService } from "../products/products.service";
 import type { eventDto, kindDto } from "./dto/work.dto";
 import { MediaService } from "./media.service";
 
 const pageSize = 24;
-const published = eq(works.status, "published");
-const publicOrder = [desc(works.firstPublishedAt), works.id] as const;
+const published = "works.status = 'published'";
+interface CardRow {
+  id: string;
+  title: string;
+  key: string | null;
+  alt: string | null;
+  width: number;
+  height: number;
+}
 const mediaUrl = (key: string, type: "thumbnail" | "regular" | "large") =>
   `/api/public/media/${key}/${type}`;
 
@@ -39,268 +45,308 @@ export class PublicWorksService {
 
   private cards(tx: Transaction) {
     return tx
-      .select({
-        id: works.id,
-        title: workTexts.title,
-        key: images.publicKey,
-        alt: alts.altText,
-        width: derivatives.width,
-        height: derivatives.height,
-      })
-      .from(works)
+      .getRepository(works)
+      .createQueryBuilder("works")
+      .select("works.id", "id")
+      .addSelect("workTexts.title", "title")
+      .addSelect("images.publicKey", "key")
+      .addSelect("alts.altText", "alt")
+      .addSelect("derivatives.width", "width")
+      .addSelect("derivatives.height", "height")
       .innerJoin(
-        workTexts,
-        and(eq(workTexts.workId, works.id), eq(workTexts.slot, "public")),
+        workTexts.options.name,
+        "workTexts",
+        "workTexts.workId = works.id AND workTexts.slot = 'public'",
       )
       .innerJoin(
-        imageSets,
-        and(eq(imageSets.workId, works.id), eq(imageSets.slot, "public")),
+        imageSets.options.name,
+        "imageSets",
+        "imageSets.workId = works.id AND imageSets.slot = 'public'",
       )
-      .innerJoin(images, eq(images.id, imageSets.coverImageId))
       .innerJoin(
-        derivatives,
-        and(
-          eq(derivatives.imageId, images.id),
-          eq(derivatives.kind, "thumbnail"),
-        ),
+        images.options.name,
+        "images",
+        "images.id = imageSets.coverImageId",
+      )
+      .innerJoin(
+        derivatives.options.name,
+        "derivatives",
+        "derivatives.imageId = images.id AND derivatives.kind = 'thumbnail'",
       )
       .leftJoin(
-        alts,
-        and(eq(alts.imageId, images.id), eq(alts.textId, workTexts.id)),
-      );
+        alts.options.name,
+        "alts",
+        "(alts.imageId = images.id AND alts.textId = workTexts.id)",
+      )
+      .where(published)
+      .orderBy("works.firstPublishedAt", "DESC")
+      .addOrderBy("works.id", "ASC");
   }
-  private card({
-    key,
-    ...row
-  }: Awaited<ReturnType<PublicWorksService["cards"]>>[number]) {
+  private card({ key, ...row }: CardRow) {
     return { ...row, thumbnail: mediaUrl(key!, "thumbnail") };
   }
   list(page: number, tagId?: string) {
-    return this.database.db.transaction(
-      async (tx) => {
-        const filter = and(
-          published,
-          tagId
-            ? exists(
-                tx
-                  .select()
-                  .from(workTags)
-                  .where(
-                    and(
-                      eq(workTags.workId, works.id),
-                      eq(workTags.tagId, tagId),
-                    ),
-                  ),
-              )
-            : undefined,
-        );
-        const [{ total }] = await tx
-          .select({ total: sql<number>`count(*)`.mapWith(Number) })
-          .from(works)
-          .where(filter);
-        const cards = await this.cards(tx)
-          .where(filter)
-          .orderBy(...publicOrder)
-          .offset((page - 1) * pageSize)
-          .limit(pageSize);
-        return {
-          items: cards.map((row) => this.card(row)),
-          page,
-          pageCount: Math.max(1, Math.ceil(total / pageSize)),
-        };
-      },
-      { isolationLevel: "repeatable read", accessMode: "read only" },
-    );
+    return this.database.read(async (tx) => {
+      const count = tx
+        .getRepository(works)
+        .createQueryBuilder("works")
+        .where(published);
+      const cards = this.cards(tx);
+      if (tagId) {
+        const filter = tx
+          .getRepository(workTags)
+          .createQueryBuilder("workTags")
+          .select("1")
+          .where("workTags.workId = works.id AND workTags.tagId = :tagId");
+        count.andWhere(`EXISTS (${filter.getQuery()})`, { tagId });
+        cards.andWhere(`EXISTS (${filter.getQuery()})`, { tagId });
+      }
+      const total = await count.getCount();
+      const rows = await cards
+        .offset((page - 1) * pageSize)
+        .limit(pageSize)
+        .getRawMany<CardRow>();
+      return {
+        items: rows.map((row) => this.card(row)),
+        page,
+        pageCount: Math.max(1, Math.ceil(total / pageSize)),
+      };
+    });
   }
   private async recommendations(tx: Transaction, id: string) {
-    const matching = exists(
-      tx
-        .select({ id: workTags.workId })
-        .from(workTags)
-        .where(
-          and(
-            eq(workTags.workId, works.id),
-            inArray(
-              workTags.tagId,
-              tx
-                .select({ id: workTags.tagId })
-                .from(workTags)
-                .where(eq(workTags.workId, id)),
-            ),
-          ),
-        ),
-    );
+    const matching = tx
+      .getRepository(workTags)
+      .createQueryBuilder("candidateTag")
+      .select("1")
+      .innerJoin(
+        workTags.options.name,
+        "sourceTag",
+        "sourceTag.tagId = candidateTag.tagId",
+      )
+      .where("candidateTag.workId = works.id AND sourceTag.workId = :id");
     const rows = await this.cards(tx)
-      .where(and(published, ne(works.id, id)))
-      .orderBy(desc(matching), ...publicOrder)
-      .limit(6);
+      .andWhere("works.id <> :id", { id })
+      .orderBy(`EXISTS (${matching.getQuery()})`, "DESC")
+      .addOrderBy("works.firstPublishedAt", "DESC")
+      .addOrderBy("works.id", "ASC")
+      .limit(6)
+      .getRawMany<CardRow>();
     return rows.map((row) => this.card(row));
   }
   async detail(id: string) {
-    return this.database.db.transaction(
-      async (tx) => {
-        const [work] = await tx
-          .select({
-            id: works.id,
-            firstPublishedAt: works.firstPublishedAt,
-            publisher: users.publicName,
-            title: workTexts.title,
-            body: workTexts.body,
-            textId: workTexts.id,
-            setId: imageSets.id,
-          })
-          .from(works)
-          .innerJoin(users, eq(users.id, works.publisherUserId))
+    return this.database.read(async (tx) => {
+      const work = await tx
+        .getRepository(works)
+        .createQueryBuilder("works")
+        .select("works.id", "id")
+        .addSelect("works.firstPublishedAt", "firstPublishedAt")
+        .addSelect("users.publicName", "publisher")
+        .addSelect("workTexts.title", "title")
+        .addSelect("workTexts.body", "body")
+        .addSelect("workTexts.id", "textId")
+        .addSelect("imageSets.id", "setId")
+        .innerJoin(
+          users.options.name,
+          "users",
+          "users.id = works.publisherUserId",
+        )
+        .innerJoin(
+          workTexts.options.name,
+          "workTexts",
+          "workTexts.workId = works.id AND workTexts.slot = 'public'",
+        )
+        .innerJoin(
+          imageSets.options.name,
+          "imageSets",
+          "imageSets.workId = works.id AND imageSets.slot = 'public'",
+        )
+        .where(published)
+        .andWhere("works.id = :id", { id })
+        .getRawOne<{
+          id: string;
+          firstPublishedAt: Date;
+          publisher: string;
+          title: string;
+          body: string | null;
+          textId: string;
+          setId: string;
+        }>();
+      if (!work) throw new NotFoundException();
+      const items = await tx
+        .getRepository(imageSetItems)
+        .createQueryBuilder("imageSetItems")
+        .select("images.id", "id")
+        .addSelect("images.publicKey", "publicKey")
+        .addSelect("images.source", "source")
+        .addSelect("derivatives.width", "width")
+        .addSelect("derivatives.height", "height")
+        .addSelect("alts.altText", "alt")
+        .innerJoin(
+          images.options.name,
+          "images",
+          "images.id = imageSetItems.imageId",
+        )
+        .innerJoin(
+          derivatives.options.name,
+          "derivatives",
+          "derivatives.imageId = images.id AND derivatives.kind = 'regular'",
+        )
+        .leftJoin(
+          alts.options.name,
+          "alts",
+          "alts.imageId = images.id AND alts.textId = :textId",
+          { textId: work.textId },
+        )
+        .where("imageSetItems.setId = :setId", { setId: work.setId })
+        .orderBy("imageSetItems.position", "ASC")
+        .getRawMany<{
+          id: string;
+          publicKey: string | null;
+          source:
+            | "original"
+            | "licensed"
+            | "brand"
+            | "external"
+            | "submission"
+            | "ai";
+          width: number;
+          height: number;
+          alt: string | null;
+        }>();
+      const tagRows = await tx
+        .getRepository(workTags)
+        .createQueryBuilder("workTags")
+        .select("tags.id", "id")
+        .addSelect("tagLabels.locale", "locale")
+        .addSelect("tagLabels.label", "label")
+        .innerJoin(tags.options.name, "tags", "tags.id = workTags.tagId")
+        .leftJoin(
+          tagLabels.options.name,
+          "tagLabels",
+          "tagLabels.tagId = tags.id",
+        )
+        .where("workTags.workId = :id")
+        .setParameters({ id })
+        .orderBy("tags.code", "ASC")
+        .getRawMany<{
+          id: string;
+          locale: string | null;
+          label: string | null;
+        }>();
+      const labels = new Map<string, Record<string, string>>();
+      for (const tag of tagRows) {
+        const row = labels.get(tag.id) ?? {};
+        if (tag.locale && tag.label) row[tag.locale] = tag.label;
+        labels.set(tag.id, row);
+      }
+      const links = (
+        await tx
+          .getRepository(workProducts)
+          .createQueryBuilder("workProducts")
+          .select("workProducts.id", "linkId")
+          .addSelect("workProducts.productId", "productId")
+          .addSelect("workProducts.purpose", "purpose")
+          .addSelect("products.archivedAt", "archivedAt")
           .innerJoin(
-            workTexts,
-            and(eq(workTexts.workId, id), eq(workTexts.slot, "public")),
+            products.options.name,
+            "products",
+            "products.id = workProducts.productId",
           )
-          .innerJoin(
-            imageSets,
-            and(eq(imageSets.workId, id), eq(imageSets.slot, "public")),
-          )
-          .where(and(eq(works.id, id), published));
-        if (!work) throw new NotFoundException();
-        const items = await tx
-          .select({
-            id: images.id,
-            publicKey: images.publicKey,
-            source: images.source,
-            width: derivatives.width,
-            height: derivatives.height,
-            alt: alts.altText,
-          })
-          .from(imageSetItems)
-          .innerJoin(images, eq(images.id, imageSetItems.imageId))
-          .innerJoin(
-            derivatives,
-            and(
-              eq(derivatives.imageId, images.id),
-              eq(derivatives.kind, "regular"),
-            ),
-          )
-          .leftJoin(
-            alts,
-            and(eq(alts.imageId, images.id), eq(alts.textId, work.textId)),
-          )
-          .where(eq(imageSetItems.setId, work.setId))
-          .orderBy(imageSetItems.position);
-        const tagRows = await tx
-          .select({
-            id: tags.id,
-            locale: tagLabels.locale,
-            label: tagLabels.label,
-          })
-          .from(workTags)
-          .innerJoin(tags, eq(tags.id, workTags.tagId))
-          .leftJoin(tagLabels, eq(tagLabels.tagId, tags.id))
-          .where(eq(workTags.workId, id))
-          .orderBy(tags.code);
-        const labels = new Map<string, Record<string, string>>();
-        for (const tag of tagRows) {
-          const row = labels.get(tag.id) ?? {};
-          if (tag.locale && tag.label) row[tag.locale] = tag.label;
-          labels.set(tag.id, row);
-        }
-        const links = (
-          await tx
-            .select({
-              linkId: workProducts.id,
-              productId: workProducts.productId,
-              purpose: workProducts.purpose,
-              archivedAt: products.archivedAt,
-            })
-            .from(workProducts)
-            .innerJoin(products, eq(products.id, workProducts.productId))
-            .where(eq(workProducts.workId, id))
-            .orderBy(
-              products.brandId,
-              products.modelNumber,
-              workProducts.purpose,
-            )
-        ).filter((row) => !row.archivedAt || row.purpose !== "recommended");
-        const linked = await Promise.all(
-          [...new Set(links.map((row) => row.productId))].map((productId) =>
-            this.productsService.publicRecord(tx, productId),
-          ),
-        );
-        const placements = await tx
-          .select()
-          .from(imageProducts)
-          .where(eq(imageProducts.workId, id));
-        return {
-          id: work.id,
-          publisher: work.publisher,
-          title: work.title,
-          body: work.body,
-          firstPublishedAt: work.firstPublishedAt,
-          tags: [...labels].map(([id, labels]) => ({ id, labels })),
-          hasAi: items.some((item) => item.source === "ai"),
-          products: linked,
-          images: items.map((item) => ({
-            id: item.id,
-            regular: mediaUrl(item.publicKey!, "regular"),
-            large: mediaUrl(item.publicKey!, "large"),
-            width: item.width,
-            height: item.height,
-            alt: item.alt,
-            products: placements
-              .filter((row) => row.imageId === item.id)
-              .flatMap((row) => {
-                const link = links.find(
-                  (link) => link.linkId === row.workProductId,
-                );
-                return link
-                  ? [
-                      {
-                        productId: link.productId,
-                        purpose: link.purpose,
-                        variantId: row.variantId,
-                      },
-                    ]
-                  : [];
-              }),
-          })),
-          recommendations: await this.recommendations(tx, id),
-        };
-      },
-      { isolationLevel: "repeatable read", accessMode: "read only" },
-    );
-  }
-  async stream(key: string, kind: z.infer<typeof kindDto>) {
-    const [file] = await this.database.db
-      .select({ key: derivatives.storageKey, mime: derivatives.mime })
-      .from(images)
-      .innerJoin(works, eq(works.id, images.workId))
-      .innerJoin(imageSetItems, eq(imageSetItems.imageId, images.id))
-      .innerJoin(
-        imageSets,
-        and(
-          eq(imageSets.id, imageSetItems.setId),
-          eq(imageSets.slot, "public"),
-        ),
-      )
-      .innerJoin(
-        derivatives,
-        and(eq(derivatives.imageId, images.id), eq(derivatives.kind, kind)),
-      )
-      .where(
-        and(
-          eq(images.publicKey, key),
-          eq(images.rights, "cleared"),
-          eq(images.eligibility, "approved"),
-          published,
+          .where("workProducts.workId = :id")
+          .setParameters({ id })
+          .orderBy("products.brandId", "ASC")
+          .addOrderBy("products.modelNumber", "ASC")
+          .addOrderBy("workProducts.purpose", "ASC")
+          .getRawMany<{
+            linkId: string;
+            productId: string;
+            purpose: "worn" | "ai_reference" | "recommended";
+            archivedAt: Date | null;
+          }>()
+      ).filter((row) => !row.archivedAt || row.purpose !== "recommended");
+      const linked = await Promise.all(
+        [...new Set(links.map((row) => row.productId))].map((productId) =>
+          this.productsService.publicRecord(tx, productId),
         ),
       );
+      const placements = await tx
+        .getRepository(imageProducts)
+        .findBy({ workId: id });
+      return {
+        id: work.id,
+        publisher: work.publisher,
+        title: work.title,
+        body: work.body,
+        firstPublishedAt: work.firstPublishedAt,
+        tags: [...labels].map(([id, labels]) => ({ id, labels })),
+        hasAi: items.some((item) => item.source === "ai"),
+        products: linked,
+        images: items.map((item) => ({
+          id: item.id,
+          regular: mediaUrl(item.publicKey!, "regular"),
+          large: mediaUrl(item.publicKey!, "large"),
+          width: item.width,
+          height: item.height,
+          alt: item.alt,
+          products: placements
+            .filter((row) => row.imageId === item.id)
+            .flatMap((row) => {
+              const link = links.find(
+                (link) => link.linkId === row.workProductId,
+              );
+              return link
+                ? [
+                    {
+                      productId: link.productId,
+                      purpose: link.purpose,
+                      variantId: row.variantId,
+                    },
+                  ]
+                : [];
+            }),
+        })),
+        recommendations: await this.recommendations(tx, id),
+      };
+    });
+  }
+  async stream(key: string, kind: z.infer<typeof kindDto>) {
+    const file = await this.database.manager
+      .getRepository(images)
+      .createQueryBuilder("images")
+      .select("derivatives.storageKey", "key")
+      .addSelect("derivatives.mime", "mime")
+      .innerJoin(works.options.name, "works", "works.id = images.workId")
+      .innerJoin(
+        imageSetItems.options.name,
+        "imageSetItems",
+        "imageSetItems.imageId = images.id",
+      )
+      .innerJoin(
+        imageSets.options.name,
+        "imageSets",
+        "imageSets.id = imageSetItems.setId AND imageSets.slot = 'public'",
+      )
+      .innerJoin(
+        derivatives.options.name,
+        "derivatives",
+        "derivatives.imageId = images.id AND derivatives.kind = :kind",
+        { kind },
+      )
+      .where(published)
+      .andWhere(
+        "images.publicKey = :key AND images.rights = 'cleared' AND images.eligibility = 'approved'",
+        { key },
+      )
+      .getRawOne<{ key: string; mime: string }>();
     if (!file) throw new NotFoundException();
     return this.media.stream(file.key, file.mime);
   }
   sitemap() {
-    return this.database.db
-      .select({ id: works.id })
-      .from(works)
-      .where(published)
-      .orderBy(...publicOrder);
+    return this.database.manager.getRepository(works).find({
+      select: ["id"],
+      where: { status: "published" },
+      order: { firstPublishedAt: "DESC", id: "ASC" },
+    });
   }
   async event(id: string, event: z.infer<typeof eventDto>, userAgent: string) {
     if (
@@ -309,36 +355,30 @@ export class PublicWorksService {
       )
     )
       return;
-    await this.database.db.transaction(async (tx) => {
-      const [work] = await tx
-        .select({ id: works.id })
-        .from(works)
-        .where(and(eq(works.id, id), published))
-        .for("share");
+    await this.database.manager.transaction(async (tx) => {
+      const work = await tx.getRepository(works).findOne({
+        select: ["id"],
+        where: { id, status: "published" },
+        lock: { mode: "pessimistic_read" },
+      });
       if (!work) throw new NotFoundException();
       if (event.type === "recommendation") {
         // A visitor can click a card after its destination has been paused.
-        const [target] = await tx
-          .select({ id: works.id })
-          .from(works)
-          .where(
-            and(
-              eq(works.id, event.targetId),
-              ne(works.id, work.id),
-              isNotNull(works.firstPublishedAt),
-            ),
-          );
-        if (!target) return;
+        if (
+          event.targetId === work.id ||
+          !(await tx
+            .getRepository(works)
+            .existsBy({ id: event.targetId, firstPublishedAt: Not(IsNull()) }))
+        )
+          return;
       }
+      // The column name is selected from two fixed identifiers, never request input.
       const column =
-        event.type === "view" ? "detailViews" : "recommendationClicks";
-      await tx
-        .insert(workStats)
-        .values({ workId: id, [column]: 1 })
-        .onConflictDoUpdate({
-          target: workStats.workId,
-          set: { [column]: sql`${workStats[column]} + 1` },
-        });
+        event.type === "view"
+          ? "detail_view_count"
+          : "recommendation_click_count";
+      await tx.sql`INSERT INTO work_stats (work_id, ${() => column}) VALUES (${id}, 1)
+        ON CONFLICT (work_id) DO UPDATE SET ${() => column} = work_stats.${() => column} + 1`;
     });
   }
 }

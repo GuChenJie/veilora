@@ -6,7 +6,7 @@
 - [`apps/admin`](apps/admin/AGENTS.md)：独立管理界面，负责内容录入、审核与发布操作。
 - [`apps/api`](apps/api/AGENTS.md)：NestJS 服务，统一执行鉴权、发布规则和数据访问。
 - 作品、媒体、鉴权与商品的数据库关系参照[首版 ER 图](doc/veilora-erd.md)。
-- 三个应用由同一个 `pnpm workspace` 管理。公开站和管理后台通过 API 访问数据，不直连 PostgreSQL、不导入 Drizzle 表模型，也不跨应用导入私有实现。
+- 三个应用由同一个 `pnpm workspace` 管理。公开站和管理后台通过 API 访问数据，不直连 PostgreSQL、不导入 TypeORM 实体，也不跨应用导入私有实现。
 
 ## 范围约束
 
