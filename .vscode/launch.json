@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Dev: Web",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm --filter @veilora/web dev",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Dev: Admin",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm --filter @veilora/admin dev",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Dev: API",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm --filter @veilora/api dev",
+      "cwd": "${workspaceFolder}"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Dev: All",
+      "configurations": ["Dev: API", "Dev: Web", "Dev: Admin"],
+      "stopAll": true
+    }
+  ]
+}
