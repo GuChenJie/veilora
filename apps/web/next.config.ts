@@ -9,7 +9,7 @@ const config: NextConfig = {
     return [
       {
         source: "/api/public/:path*",
-        destination: `${process.env.API_INTERNAL_ORIGIN ?? "http://127.0.0.1:3001"}/api/public/:path*`,
+        destination: `${process.env.API_INTERNAL_ORIGIN ?? "http://127.0.0.1:4301"}/api/public/:path*`,
       },
     ];
   },

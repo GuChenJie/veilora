@@ -1,21 +1,27 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { parseEnv } from "node:util";
+import { fileURLToPath } from "node:url";
 
-try {
-  const config = parseEnv(readFileSync(resolve("../../.env"), "utf8"));
-  for (const key of ["API_INTERNAL_ORIGIN", "SITE_ORIGIN"]) {
-    if (config[key] !== undefined) process.env[key] ??= config[key];
+// Next.js reads its listening port before it loads the app's .env files.
+let port = process.env.PORT;
+if (port === undefined) {
+  try {
+    const envFile = new URL(".env", import.meta.url);
+    port = parseEnv(readFileSync(envFile, "utf8")).PORT;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
   }
-} catch (error) {
-  if (error.code !== "ENOENT") throw error;
 }
 
+const next = fileURLToPath(
+  new URL("node_modules/next/dist/bin/next", import.meta.url),
+);
+const [command, ...args] = process.argv.slice(2);
 const child = spawn(
   process.execPath,
-  [resolve("node_modules/next/dist/bin/next"), ...process.argv.slice(2)],
-  { stdio: "inherit", env: process.env },
+  [next, command, "--port", port ?? "4300", ...args],
+  { stdio: "inherit" },
 );
 child.on("error", (error) => {
   console.error(error);

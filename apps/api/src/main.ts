@@ -20,7 +20,7 @@ async function bootstrap() {
   });
   app.enableShutdownHooks();
   await app.listen(
-    Number(process.env.PORT ?? 3001),
+    Number(process.env.PORT ?? 4301),
     process.env.API_HOST ?? "127.0.0.1",
   );
 }
