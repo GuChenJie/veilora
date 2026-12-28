@@ -23,12 +23,12 @@ pnpm dev
 
 Each app reads its own `.env`; no root `.env` is needed. Do not commit local `.env` files.
 
-| Local service | Default address         | Port setting                      |
-| ------------- | ----------------------- | --------------------------------- |
-| Public site   | `http://localhost:4300` | `PORT` in `apps/web/.env`         |
-| Admin         | `http://localhost:4302` | `PORT` in `apps/admin/.env`       |
-| API           | `http://127.0.0.1:4301` | `PORT` in `apps/api/.env`         |
-| PostgreSQL    | `127.0.0.1:5432`        | `DATABASE_URL` in `apps/api/.env` |
+| Local service | Default address          | Port setting                      |
+| ------------- | ------------------------ | --------------------------------- |
+| Public site   | `http://localhost:45170` | `PORT` in `apps/web/.env`         |
+| Admin         | `http://localhost:45172` | `PORT` in `apps/admin/.env`       |
+| API           | `http://127.0.0.1:45171` | `PORT` in `apps/api/.env`         |
+| PostgreSQL    | `127.0.0.1:5432`         | `DATABASE_URL` in `apps/api/.env` |
 
 Before `pnpm db:seed` on a fresh database, set `INITIAL_ADMIN_PASSWORD` to a unique password of at least 12 characters. For an isolated local development database, you can instead uncomment `ALLOW_DEFAULT_ADMIN_PASSWORD=true` in `apps/api/.env` to seed `admin` / `admin`. This option requires a loopback database and is disabled when `NODE_ENV=production`. Use a unique initial password for shared and deployed environments. The initializer refuses to add the built-in admin to a non-empty database.
 

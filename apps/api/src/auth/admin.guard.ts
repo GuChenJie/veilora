@@ -20,7 +20,7 @@ export function sessionToken(request: Request) {
 }
 
 export function requireAdminOrigin(request: Request) {
-  const expected = process.env.ADMIN_ORIGIN ?? "http://localhost:4302";
+  const expected = process.env.ADMIN_ORIGIN ?? "http://localhost:45172";
   if (request.get("origin") !== expected)
     throw new ForbiddenException("Admin origin not allowed");
 }

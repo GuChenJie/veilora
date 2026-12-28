@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 
-export const siteOrigin = process.env.SITE_ORIGIN ?? "http://localhost:4300";
+export const siteOrigin = process.env.SITE_ORIGIN ?? "http://localhost:45170";
 export type Language = "zh-CN" | "en";
 export type Card = {
   id: string;
@@ -134,7 +134,7 @@ export const getLanguage = cache(async (): Promise<Language> => {
 
 async function api<T>(path: string, missingOk = false): Promise<T> {
   const response = await fetch(
-    `${process.env.API_INTERNAL_ORIGIN ?? "http://127.0.0.1:4301"}/api/public/${path}`,
+    `${process.env.API_INTERNAL_ORIGIN ?? "http://127.0.0.1:45171"}/api/public/${path}`,
     { cache: "no-store" },
   );
   if (missingOk && response.status === 404) return null as T;

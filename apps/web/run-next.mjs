@@ -20,7 +20,7 @@ const next = fileURLToPath(
 const [command, ...args] = process.argv.slice(2);
 const child = spawn(
   process.execPath,
-  [next, command, "--port", port ?? "4300", ...args],
+  [next, command, "--port", port ?? "45170", ...args],
   { stdio: "inherit" },
 );
 child.on("error", (error) => {
