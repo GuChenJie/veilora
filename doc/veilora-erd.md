@@ -380,40 +380,7 @@ erDiagram
         uuid id PK
         text name
         enum supplier_kind "工厂、工贸一体、电商、贸易、品牌、经销等"
-        enum dropship_scope "不代发、国内、国外、国内和国外"
-        text dropship_domestic_address "可空"
-        text dropship_international_address "可空"
-        text platform "默认 1688"
-        text platform_shop_url
-        integer platform_years
-        text supplier_rating
-        text platform_badge
-        text main_business
-        text legal_name
-        date founded_on
-        text legal_representative
-        text enterprise_status
-        numeric area_sqm
-        integer employee_count
-        integer production_employee_count
-        integer equipment_count
-        text equipment_summary
-        text core_materials
-        text warehouse_province
-        integer online_platform_count
-        numeric oem_percent
-        numeric odm_percent
-        integer rd_engineer_count
-        integer annual_new_style_count
-        integer sample_lead_days
-        text quality_inspection_type
-        text province
-        text city
-        text district
-        text address
-        text contact_name
-        text contact_phone
-        text contact_wechat
+        enum legal_entity_type "有限公司、个体工商户、合伙、自然人等，可空"
         text notes
         timestamptz archived_at
     }
@@ -431,6 +398,5 @@ erDiagram
     }
 ```
 
-- 供应商与工厂统一为 `SUPPLIER`。`kind` 描述上游主体类型，当前包括工厂、工贸一体、电子商务公司、贸易公司、品牌方、经销商、批发商、代理商、个体经营者和其他。生产能力字段作为供应商可选属性，非生产型供应商可以留空。
-- `dropship_scope` 描述代发能力，取值为不代发、代发国内、代发国外、代发国内和国外；国内与国外代发地址分别保存且允许为空。
+- 供应商是采购/供货业务角色，工厂不单独建表。`kind` 描述供应链角色；`legal_entity_type` 独立描述有限责任公司、个体工商户、合伙企业、自然人等法律/经营主体形式。当前不拆独立公司主体表。
 - 商品与供应商通过 `PRODUCT_SUPPLIER` 多对多关联。同一丝袜商品可以保留多个备选供应商，同一供应商可供应多个商品。供应商货号、商品来源链接、MOQ、报价、币种、交期和主要供应商标记属于采购关系本身。

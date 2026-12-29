@@ -2,22 +2,16 @@
 
 ## Purpose and scope
 
-This module manages upstream counterparties for hosiery products. A supplier is one unified business entity: a factory is represented by `kind = factory`, not by a separate factory record. The same record may represent a factory-and-trading operation, ecommerce company, trading company, brand owner, distributor, wholesaler, agent, individual business, or another upstream type.
-
-The `platform` field records where the supplier was found (1688 by default); it is separate from `kind`. Factory capability fields are optional so non-manufacturing counterparties can leave them empty.
+This module manages upstream suppliers for hosiery products. A supplier is a sourcing role, not necessarily a company. `kind` records that role and nullable `legal_entity_type` separately records the legal or registered form. Neither a factory nor a legal entity has a separate table.
 
 ## Data model
 
 ### `supplier`
 
-- Identity/type: `id`, `name`, `kind`
-- Dropshipping: `dropship_scope` (`none`, `domestic`, `international`, `domestic_and_international`), `dropship_domestic_address`, `dropship_international_address`
-- Discovery/platform: `platform`, `platform_shop_url`, `platform_years`, `supplier_rating`, `platform_badge`, `main_business`
-- Business/production profile: `legal_name`, `founded_on`, `legal_representative`, `enterprise_status`, `area_sqm`, `employee_count`, `production_employee_count`, `equipment_count`, `equipment_summary`, `core_materials`, `warehouse_province`, `online_platform_count`, `oem_percent`, `odm_percent`, `rd_engineer_count`, `annual_new_style_count`, `sample_lead_days`, `quality_inspection_type`
-- Location/contact: `province`, `city`, `district`, `address`, `contact_name`, `contact_phone`, `contact_wechat`
-- Lifecycle: `notes`, `archived_at`
+- Identity and type: `id`, `name`, `kind`, `legal_entity_type`
+- Notes and archive status: `notes`, `archived_at`
 
-Platform-supplied quality/return/support metrics and certification report fields are intentionally excluded for now. Unknown optional values remain `NULL` rather than being represented as zero.
+Supplier-level platform, store, and main business fields are not collected. Product sourcing links remain on `product_supplier`. The migration drops the removed columns and their values; reverting it recreates the columns but does not recover their old values.
 
 ### `product_supplier`
 
@@ -29,20 +23,20 @@ Deleting a supplier through the API is a soft delete (`archived_at`) to preserve
 
 All routes are under `/api/admin/suppliers` and require the existing `AdminGuard`.
 
-| Method   | Path               | Result                                                                                                                                |
-| -------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/`                | List suppliers; optional `q` searches name/address. Includes kind, dropship scope, location, archive status and linked product count. |
-| `GET`    | `/product-options` | Active hosiery products available for linking in the admin editor.                                                                    |
-| `GET`    | `/:id`             | Supplier fields and its product sourcing links.                                                                                       |
-| `POST`   | `/`                | Create a supplier and optional product sourcing links; returns `{ id }`.                                                              |
-| `PUT`    | `/:id`             | Replace supplier fields and its product sourcing links atomically; returns `{ id }`.                                                  |
-| `DELETE` | `/:id`             | Archive the supplier; returns `204`, preserving associations.                                                                         |
+| Method   | Path               | Result                                                                                                          |
+| -------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/`                | List suppliers; optional `q` searches by supplier name. Includes kind, archive status and linked product count. |
+| `GET`    | `/product-options` | Active hosiery products available for linking in the admin editor.                                              |
+| `GET`    | `/:id`             | Supplier fields and its product sourcing links.                                                                 |
+| `POST`   | `/`                | Create a supplier and optional product sourcing links; returns `{ id }`.                                        |
+| `PUT`    | `/:id`             | Replace supplier fields and its product sourcing links atomically; returns `{ id }`.                            |
+| `DELETE` | `/:id`             | Archive the supplier; returns `204`, preserving associations.                                                   |
 
-Inputs are strict Zod objects. IDs and dates are validated; count, percentage, MOQ, price and lead-time values have range checks; duplicate product links in one supplier payload are rejected.
+Inputs are strict Zod objects. Product IDs are validated; MOQ, price and lead-time values have range checks; duplicate product links in one supplier payload are rejected.
 
 ## Admin UI
 
-The admin shell exposes the “丝袜供应商” navigation route (`#/suppliers`), which can be bookmarked or opened directly. The page supports list/search, create/edit/archive, supplier type, dropship capability and domestic/international address placeholders, optional business/production profile, contacts, notes, and many-to-many product sourcing conditions.
+The admin shell exposes the “丝袜供应商” navigation route (`#/suppliers`), which can be bookmarked or opened directly. The page supports list/search, create/edit/archive, supplier role, legal entity type, notes, and many-to-many product sourcing conditions.
 
 ## Verification
 

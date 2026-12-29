@@ -13,9 +13,7 @@ function baseInput() {
   return supplierDto.parse({
     name: "供应商甲",
     kind: "factory",
-    dropshipScope: "domestic_and_international",
-    dropshipDomesticAddress: null,
-    dropshipInternationalAddress: null,
+    legalEntityType: "limited_company",
     products: [
       {
         productId,
@@ -36,16 +34,16 @@ function serviceWith(database: object) {
   return new SuppliersService(database as Database);
 }
 
-test("supplier DTO accepts upstream and dropship enums, and rejects invalid values", () => {
+test("supplier DTO accepts upstream and legal entity enums, and rejects invalid values", () => {
   const parsed = baseInput();
   assert.equal(parsed.kind, "factory");
-  assert.equal(parsed.dropshipScope, "domestic_and_international");
+  assert.equal(parsed.legalEntityType, "limited_company");
   assert.equal(
     supplierDto.safeParse({ ...parsed, kind: "factory_group" }).success,
     false,
   );
   assert.equal(
-    supplierDto.safeParse({ ...parsed, dropshipScope: "global" }).success,
+    supplierDto.safeParse({ ...parsed, legalEntityType: "factory" }).success,
     false,
   );
   assert.equal(
@@ -57,7 +55,38 @@ test("supplier DTO accepts upstream and dropship enums, and rejects invalid valu
   );
 });
 
-test("list returns rows and applies an escaped name/address search", async () => {
+test("supplier DTO rejects removed dropship fields", () => {
+  for (const [key, value] of Object.entries({
+    dropshipScope: "domestic",
+    dropshipDomesticAddress: "浙江省义乌市",
+    dropshipInternationalAddress: "Los Angeles, CA",
+  })) {
+    assert.equal(
+      supplierDto.safeParse({ ...baseInput(), [key]: value }).success,
+      false,
+      `Unexpectedly accepted ${key}`,
+    );
+  }
+});
+
+test("supplier DTO rejects removed platform and main business fields", () => {
+  for (const [key, value] of Object.entries({
+    platform: "1688",
+    platformShopUrl: "https://example.test/shop",
+    platformYears: 3,
+    supplierRating: "五星供应商",
+    platformBadge: "超级工厂",
+    mainBusiness: "丝袜批发",
+  })) {
+    assert.equal(
+      supplierDto.safeParse({ ...baseInput(), [key]: value }).success,
+      false,
+      `Unexpectedly accepted ${key}`,
+    );
+  }
+});
+
+test("list returns rows and applies an escaped name search", async () => {
   const calls: unknown[] = [];
   const result = [{ id: supplierId, name: "供应商甲", productCount: 1 }];
   const qb = {
@@ -96,7 +125,7 @@ test("list returns rows and applies an escaped name/address search", async () =>
   assert.equal(rows, result);
   assert.deepEqual(calls.at(-1), [
     "where",
-    "supplier.name ILIKE :search OR supplier.address ILIKE :search",
+    "supplier.name ILIKE :search",
     { search: "%袜\\%\\_%" },
   ]);
 });

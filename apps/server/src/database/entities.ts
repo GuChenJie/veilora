@@ -653,51 +653,22 @@ export const supplierKinds = [
   "other",
 ] as const;
 
-export const dropshipScopes = [
-  "none",
-  "domestic",
-  "international",
-  "domestic_and_international",
+export const legalEntityTypes = [
+  "limited_company",
+  "joint_stock_company",
+  "sole_proprietorship",
+  "partnership",
+  "individual_business",
+  "branch",
+  "natural_person",
+  "other",
 ] as const;
 
 export interface Supplier {
   id: string;
   name: string;
   kind: (typeof supplierKinds)[number];
-  dropshipScope: (typeof dropshipScopes)[number];
-  dropshipDomesticAddress: string | null;
-  dropshipInternationalAddress: string | null;
-  platform: string;
-  platformShopUrl: string | null;
-  platformYears: number | null;
-  supplierRating: string | null;
-  platformBadge: string | null;
-  mainBusiness: string | null;
-  legalName: string | null;
-  foundedOn: string | null;
-  legalRepresentative: string | null;
-  enterpriseStatus: string | null;
-  areaSqm: number | null;
-  employeeCount: number | null;
-  productionEmployeeCount: number | null;
-  equipmentCount: number | null;
-  equipmentSummary: string | null;
-  coreMaterials: string | null;
-  warehouseProvince: string | null;
-  onlinePlatformCount: number | null;
-  oemPercent: number | null;
-  odmPercent: number | null;
-  rdEngineerCount: number | null;
-  annualNewStyleCount: number | null;
-  sampleLeadDays: number | null;
-  qualityInspectionType: string | null;
-  province: string | null;
-  city: string | null;
-  district: string | null;
-  address: string | null;
-  contactName: string | null;
-  contactPhone: string | null;
-  contactWechat: string | null;
+  legalEntityType: (typeof legalEntityTypes)[number] | null;
   notes: string | null;
   archivedAt: Date | null;
 }
@@ -708,117 +679,13 @@ export const suppliers = new EntitySchema<Supplier>({
     id: { type: "uuid", primary: true, generated: "uuid" },
     name: { type: "text" },
     kind: { type: "enum", enumName: "supplier_kind", enum: [...supplierKinds] },
-    dropshipScope: {
+    legalEntityType: {
       type: "enum",
-      name: "dropship_scope",
-      enumName: "dropship_scope",
-      enum: [...dropshipScopes],
-      default: "none",
-    },
-    dropshipDomesticAddress: {
-      type: "text",
-      name: "dropship_domestic_address",
+      name: "legal_entity_type",
+      enumName: "supplier_legal_entity_type",
+      enum: [...legalEntityTypes],
       nullable: true,
     },
-    dropshipInternationalAddress: {
-      type: "text",
-      name: "dropship_international_address",
-      nullable: true,
-    },
-    platform: { type: "text", default: "1688" },
-    platformShopUrl: {
-      type: "text",
-      name: "platform_shop_url",
-      nullable: true,
-    },
-    platformYears: { type: "integer", name: "platform_years", nullable: true },
-    supplierRating: { type: "text", name: "supplier_rating", nullable: true },
-    platformBadge: { type: "text", name: "platform_badge", nullable: true },
-    mainBusiness: { type: "text", name: "main_business", nullable: true },
-    legalName: { type: "text", name: "legal_name", nullable: true },
-    foundedOn: { type: "date", name: "founded_on", nullable: true },
-    legalRepresentative: {
-      type: "text",
-      name: "legal_representative",
-      nullable: true,
-    },
-    enterpriseStatus: {
-      type: "text",
-      name: "enterprise_status",
-      nullable: true,
-    },
-    areaSqm: {
-      type: "numeric",
-      name: "area_sqm",
-      nullable: true,
-      transformer: numericValue,
-    },
-    employeeCount: { type: "integer", name: "employee_count", nullable: true },
-    productionEmployeeCount: {
-      type: "integer",
-      name: "production_employee_count",
-      nullable: true,
-    },
-    equipmentCount: {
-      type: "integer",
-      name: "equipment_count",
-      nullable: true,
-    },
-    equipmentSummary: {
-      type: "text",
-      name: "equipment_summary",
-      nullable: true,
-    },
-    coreMaterials: { type: "text", name: "core_materials", nullable: true },
-    warehouseProvince: {
-      type: "text",
-      name: "warehouse_province",
-      nullable: true,
-    },
-    onlinePlatformCount: {
-      type: "integer",
-      name: "online_platform_count",
-      nullable: true,
-    },
-    oemPercent: {
-      type: "numeric",
-      name: "oem_percent",
-      nullable: true,
-      transformer: numericValue,
-    },
-    odmPercent: {
-      type: "numeric",
-      name: "odm_percent",
-      nullable: true,
-      transformer: numericValue,
-    },
-    rdEngineerCount: {
-      type: "integer",
-      name: "rd_engineer_count",
-      nullable: true,
-    },
-    annualNewStyleCount: {
-      type: "integer",
-      name: "annual_new_style_count",
-      nullable: true,
-    },
-    sampleLeadDays: {
-      type: "integer",
-      name: "sample_lead_days",
-      nullable: true,
-    },
-    qualityInspectionType: {
-      type: "text",
-      name: "quality_inspection_type",
-      nullable: true,
-    },
-    province: { type: "text", nullable: true },
-    city: { type: "text", nullable: true },
-    district: { type: "text", nullable: true },
-    address: { type: "text", nullable: true },
-    contactName: { type: "text", name: "contact_name", nullable: true },
-    contactPhone: { type: "text", name: "contact_phone", nullable: true },
-    contactWechat: { type: "text", name: "contact_wechat", nullable: true },
     notes: { type: "text", nullable: true },
     archivedAt: { type: "timestamptz", name: "archived_at", nullable: true },
   },

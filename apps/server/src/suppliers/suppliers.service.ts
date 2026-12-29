@@ -20,20 +20,12 @@ export class SuppliersService {
       .select("supplier.id", "id")
       .addSelect("supplier.name", "name")
       .addSelect("supplier.kind", "kind")
-      .addSelect("supplier.dropshipScope", "dropshipScope")
-      .addSelect("supplier.platform", "platform")
-      .addSelect("supplier.province", "province")
-      .addSelect("supplier.city", "city")
       .addSelect("supplier.archivedAt", "archivedAt")
       .addSelect("COUNT(DISTINCT ps.product_id)::int", "productCount")
       .leftJoin("product_supplier", "ps", "ps.supplier_id = supplier.id")
       .groupBy("supplier.id")
       .orderBy("supplier.name", "ASC");
-    if (query)
-      qb.where(
-        "supplier.name ILIKE :search OR supplier.address ILIKE :search",
-        { search },
-      );
+    if (query) qb.where("supplier.name ILIKE :search", { search });
     return qb.getRawMany();
   }
 
