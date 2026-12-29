@@ -1,6 +1,8 @@
 packages:
   - apps/*
 allowBuilds:
-  '@nestjs/core': false
+  "@nestjs/core": false
+  "@parcel/watcher": true
+  "@swc/core": true
   esbuild: true
   sharp: true
