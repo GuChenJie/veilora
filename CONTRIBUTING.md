@@ -17,7 +17,7 @@
 
 API 集成测试会创建并清理一次性数据库和媒体目录。将 `TEST_DATABASE_URL` 指向有 `CREATEDB` 权限的本地 PostgreSQL 账号；未设置时使用 `DATABASE_URL`。应用自身的数据库账号不需要此权限。
 
-- ESLint 和插件统一安装在 workspace 根目录，以 [ESLint Flat Config](eslint.config.ts) 为准，不在应用内重复安装。各应用沿用自己的 TypeScript 配置；React Hooks 规则只用于公开站和后台，Next.js 规则只用于公开站。
+- ESLint 和插件统一安装在 workspace 根目录，以 [ESLint Flat Config](eslint.config.ts) 为准，不在应用内重复安装。各应用沿用自己的 TypeScript 配置；React Hooks 规则只用于公开站和后台，Next.js 规则用于公开站和后台。
 - ESLint 检查代码正确性和部分类型相关问题，Prettier 负责格式。新增格式规则应放在 Prettier 配置中，不让 ESLint 重复校验。
 - 修复既有 lint 问题后运行 `pnpm lint --prune-suppressions`，清理已失效的[基线项](eslint-suppressions.json)，不要为新问题扩大基线。遇到 Next.js 媒体或导航提示，不为消除提示改变已确认的图片撤销、服务端输出或分页行为。
 

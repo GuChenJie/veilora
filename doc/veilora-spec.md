@@ -106,7 +106,7 @@
 
 ### 架构、访问与部署
 
-- 单仓库使用 pnpm workspace。公开站为 Next.js、React、TypeScript。管理后台为独立的 React、Vite、TypeScript 应用，复用 TailAdmin 官方 React 免费版的表格组件并保留 MIT 声明。NestJS 统一执行鉴权、发布、推荐、统计及媒体规则，独占数据库访问，采用 PostgreSQL、`pg` 和 TypeORM。前台、后台都通过 API，独立构建和部署。数据关系及约束见[首版 ER 图](veilora-erd.md)。
+- 单仓库使用 pnpm workspace。公开站为 Next.js、React、TypeScript。管理后台为独立的 Next.js 16、React 19、TypeScript、Tailwind CSS v4 应用，复用 TailAdmin 官方 Next.js 免费版并保留 MIT 声明。NestJS 统一执行鉴权、发布、推荐、统计及媒体规则，独占数据库访问，采用 PostgreSQL、`pg` 和 TypeORM。前台、后台都通过 API，独立构建和部署。数据关系及约束见[首版 ER 图](veilora-erd.md)。
 - 由各应用的 `AGENTS.md` 约束 AI 扩展范围。NestJS 按业务能力组织 Controller、Service、DTO、需要独立持久化职责时的 Repository 及就近测试。Controller 负责 HTTP 传递，业务规则归 Service，跨模块通过明确导出能力协作，数据库变更用随仓库维护的版本化 SQL 迁移。生产部署单独应用审查后的迁移。
 - 首版同机部署三个应用，经两个 HTTPS 入口共享同一套 NestJS。公网仅转发公开站、展示图和所需公开 API。私网入口提供后台及其所需接口。NestJS 和数据库内部端口不直接对公网开放。公开浏览与两项事件上报可匿名访问，统计读数受管理员权限保护。
 - 后台使用账号密码登录。仅空实例预置 `admin` 及固定的站点所有者角色。`admin/admin` 仅用于本地开发。正式实例由部署者提供初始密码，无默认密码回退，无公开初始化入口。迁移保留原用户、凭据、媒体和作品归属，重复初始化不得覆盖。只换设备时接入私网，用原账号重新登录。

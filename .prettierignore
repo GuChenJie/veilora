@@ -2,3 +2,4 @@
 eslint-suppressions.json
 pnpm-lock.yaml
 apps/web/next-env.d.ts
+apps/admin/next-env.d.ts

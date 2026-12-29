@@ -22,7 +22,7 @@ export async function api<T = void>(
       response.status,
       Array.isArray(data.message)
         ? data.message.join("；")
-        : data.message || `请求失败（${response.status}）`,
+        : data.message || `HTTP ${response.status}`,
     );
   }
   return response.status === 204 ? (undefined as T) : response.json();
@@ -52,8 +52,8 @@ export type ProductSummary = {
   archivedAt: string | null;
 };
 export type WorkStatus = "draft" | "published" | "paused";
-export const workStatuses: Record<WorkStatus, string> = {
-  draft: "草稿",
-  published: "已发布",
-  paused: "暂停",
-};
+export const workStatuses = {
+  draft: "draft",
+  published: "published",
+  paused: "paused",
+} satisfies Record<WorkStatus, string>;

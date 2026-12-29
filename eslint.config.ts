@@ -14,7 +14,7 @@ export default defineConfig([
     "**/dist-test/",
     "**/coverage/",
     ".github/modernize/.runtime/",
-    "apps/web/next-env.d.ts",
+    "apps/{web,admin}/next-env.d.ts",
   ]),
   {
     files: ["**/*.{js,mjs,cjs,jsx}"],
@@ -22,7 +22,7 @@ export default defineConfig([
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
   },
   {
-    files: ["eslint.config.ts", "apps/{api,web}/**/*.{mjs,cjs}"],
+    files: ["eslint.config.ts", "apps/{api,web,admin}/**/*.{mjs,cjs}"],
     languageOptions: { globals: globals.node },
   },
   {
@@ -58,10 +58,14 @@ export default defineConfig([
     },
   },
   {
-    files: ["apps/web/**/*.{js,jsx,ts,tsx}"],
+    files: ["apps/{web,admin}/**/*.{js,jsx,ts,tsx}"],
     extends: [next.configs["core-web-vitals"]],
     settings: {
-      next: { rootDir: fileURLToPath(new URL("./apps/web/", import.meta.url)) },
+      next: {
+        rootDir: ["web", "admin"].map((app) =>
+          fileURLToPath(new URL(`./apps/${app}/`, import.meta.url)),
+        ),
+      },
     },
     rules: { "@next/next/no-img-element": "error" },
   },

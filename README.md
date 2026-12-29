@@ -1,6 +1,6 @@
 # Veilora
 
-Veilora is a pnpm monorepo for a hosiery inspiration gallery. It contains a public Next.js site, a private-network React/Vite admin, and a NestJS API backed by PostgreSQL, pgvector, and TypeORM.
+Veilora is a pnpm monorepo for a hosiery inspiration gallery. It contains a public Next.js site, a private-network Next.js admin, and a NestJS API backed by PostgreSQL, pgvector, and TypeORM.
 
 ## Requirements
 
@@ -34,11 +34,11 @@ Each app reads its own `.env`; no root `.env` is needed. Do not commit local `.e
 
 Before `pnpm db:seed` on a fresh database, set `INITIAL_ADMIN_PASSWORD` to a unique password of at least 12 characters. For an isolated local development database, you can instead uncomment `ALLOW_DEFAULT_ADMIN_PASSWORD=true` in `apps/server/.env` to seed `admin` / `admin`. This option requires a loopback database and is disabled when `NODE_ENV=production`. Use a unique initial password for shared and deployed environments. The initializer refuses to add the built-in admin to a non-empty database.
 
-The API listens on loopback by default. The public site proxies only `/api/public/*`. The admin Vite dev server proxies `/api/admin/*` and `/api/public/tags` to the API. In deployment, expose the public site and its public API proxy to the internet. Keep the admin and admin API routes on the private network. The private admin origin also needs access to `/api/public/tags` for the preset vocabulary.
+The API listens on loopback by default. The public site proxies only `/api/public/*`. The admin Next.js server rewrites `/api/admin/*` and `/api/public/tags` to the API. In deployment, expose the public site and its public API proxy to the internet. Keep the admin and admin API routes on the private network. The private admin origin also needs access to `/api/public/tags` for the preset vocabulary.
 
 - `apps/server/.env`: set `DATABASE_URL` and `ADMIN_ORIGIN` (the private HTTPS origin in deployment). Configure the NestJS listener with `API_HOST` and `PORT`. Store `MEDIA_DIR` on persistent private storage and back it up together with PostgreSQL.
 - `apps/web/.env`: set `SITE_ORIGIN` to the public site's canonical origin and `API_INTERNAL_ORIGIN` to the API address. Provide `API_INTERNAL_ORIGIN` at both build time (for the public rewrite) and runtime.
-- `apps/admin/.env`: set `API_INTERNAL_ORIGIN` for the Vite development proxy.
+- `apps/admin/.env`: set `API_INTERNAL_ORIGIN` at build time (for the admin rewrites) and runtime. Run `pnpm --filter @veilora/admin build` and `pnpm --filter @veilora/admin start` for the private production server; terminate HTTPS at the private ingress. See the [admin template maintenance guide](apps/admin/README.md).
 
 When changing local ports, update the corresponding addresses as well: `SITE_ORIGIN` for the public site, `ADMIN_ORIGIN` for the admin (the browser's origin must match exactly), `API_INTERNAL_ORIGIN` in both frontends for the API, or `DATABASE_URL` for PostgreSQL. Restart the affected apps after editing their `.env` files.
 

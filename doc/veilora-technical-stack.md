@@ -6,11 +6,11 @@
 
 已确认使用单仓库的 `pnpm workspace` 管理三个应用，公开前台与管理后台分别构建和部署；独立部署不要求使用不同主机。
 
-| 应用          | 职责与选型                                                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`    | Next.js 公开站，负责首页、分页、作品详情、界面与标签双语展示及作品原文 SEO。                                                          |
-| `apps/admin`  | 独立的管理后台，负责逐套上传、排图、预览、审核和商品录入。使用 React + Vite + TypeScript，选用 TailAdmin 官方 React 免费版的组件。    |
-| `apps/server` | NestJS 服务，统一负责管理员鉴权、发布规则、媒体访问、推荐和统计。首版搭配 PostgreSQL、`pg` 和 TypeORM；仅 Server 服务直接访问数据库。 |
+| 应用          | 职责与选型                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`    | Next.js 公开站，负责首页、分页、作品详情、界面与标签双语展示及作品原文 SEO。                                                                                                          |
+| `apps/admin`  | 独立的管理后台，负责逐套上传、排图、预览、审核、商品录入和供应商采购关系维护。使用 Next.js 16 App Router、React 19、TypeScript、Tailwind CSS v4，复用 TailAdmin 官方 Next.js 免费版。 |
+| `apps/server` | NestJS 服务，统一负责管理员鉴权、发布规则、媒体访问、推荐和统计。首版搭配 PostgreSQL、`pg` 和 TypeORM；仅 Server 服务直接访问数据库。                                                 |
 
 后台仅通过私有网络访问，使用预置管理员的账号密码登录；初始密码、迁移时保留凭据及登录有效期见[用户与角色设计](veilora-admin-access.md)。首版不做密码找回或重置。后续仍需确认 API 契约与共享包、界面语言偏好的存储实现，以及媒体交付实现和备份周期、测试和部署。OpenAPI 客户端为待确认建议。未公开作品详情必须返回真实 HTTP 404；作品暂停或图片失去公开资格后，旧展示图地址必须不可访问。
 
@@ -24,7 +24,7 @@ AI 辅助开发遵循[仓库工程约定](../AGENTS.md)以及[公开站](../apps
 | 各子应用分别安装         | 各应用可单独升级、维护配置或脱离仓库运行 lint              | 需要协调顶层入口、插件版本和公共规则；仅在应用需要独立 lint 工具链或版本不兼容时考虑。 |
 
 - 使用 [ESLint Flat Config](../eslint.config.ts) 和 `typescript-eslint` 推荐规则；Node.js 环境下由根目录的 `jiti` 加载 `.ts` 配置。类型感知规则通过 Project Service 读取各应用现有的 `tsconfig.json`，检查未显式处理的 Promise 和对不可等待值的 `await`；完整类型检查仍由 `tsc` 执行。根级 [`tsconfig.json`](../tsconfig.json) 只检查 ESLint 配置，保留 `import.meta` 的模块语义，不改变子应用的模块设置。
-- `web` 和 `admin` 检查 React Hooks 调用位置与依赖；`web` 额外启用 Next.js Core Web Vitals 规则。将 `eslint-config-prettier` 放在配置末尾关闭冲突规则，不把 Prettier 当作 ESLint 规则执行。
+- `web` 和 `admin` 检查 React Hooks 调用位置与依赖，并启用 Next.js Core Web Vitals 规则。将 `eslint-config-prettier` 放在配置末尾关闭冲突规则，不把 Prettier 当作 ESLint 规则执行。
 - 使用 [ESLint 基线](../eslint-suppressions.json)按文件和规则记录接入前的报错，避免本次工具链接入改写既有业务代码。新增诊断应修复，不扩大基线；修复已有问题时清理对应基线。
 
 ### 首版部署与入口
@@ -57,8 +57,8 @@ AI 辅助开发遵循[仓库工程约定](../AGENTS.md)以及[公开站](../apps
 ### 布局与后台模板
 
 - 公开首页参考 StaticHunt 截图的桌面版面：顶部主导航，左侧分类区，右侧为图片与标题组成的瀑布流，保留图片完整构图与已有分页规则。已确认左侧分类在首页单选筛选，以作品浏览分类为准，不新增独立分类页。公开站首版不做手机端布局或分类入口适配。
-- 公开站用 Next.js + React + TypeScript。`apps/admin` 已确认采用 React + Vite + TypeScript，后台模板使用 [TailAdmin 官方 React 免费版](https://github.com/TailAdmin/free-react-tailwind-admin-dashboard)。
-- 首版复用 TailAdmin 的表格组件并保留 MIT 许可声明。侧栏、表单和预览弹窗按作品录入、审核与商品规格管理的实际流程实现，鉴权和发布规则由 NestJS 执行。
+- 公开站用 Next.js + React + TypeScript。`apps/admin` 采用 Next.js 16 App Router、React 19、TypeScript、Tailwind CSS v4，后台模板使用 [TailAdmin 官方 Next.js 免费版](https://github.com/TailAdmin/free-nextjs-admin-dashboard)。
+- 复用 TailAdmin 外壳、登录、表格、表单和对话框原语并保留 MIT 许可声明。`next-intl` 提供简体中文和英文界面，不改变作品原文或发布规则。鉴权与发布以 NestJS API 为准，升级方式见[后台模板维护指南](../apps/admin/README.md)。
 
 ## 历史备选：Django 单应用
 
