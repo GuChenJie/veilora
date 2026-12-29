@@ -368,3 +368,69 @@ erDiagram
 | 商品整款为 T 裆，L 码明确为后加裆且无 T 裆 | L 码的结构条目记录这两项差异，其余尺码沿用整款属性。裆部加厚仍由独立字段给出。                             |
 | 单图选了某款商品，提交另一商品的规格 ID    | 写入失败，原商品和原规格关联保持有效。                                                                     |
 | 公开作品含 AI 图且缺某普通标签的英文名     | 英文界面显示 AI 来源说明，并隐藏缺译名的普通标签。原关联仍可按 ID 参与推荐。                               |
+
+## 供应商与商品采购关联
+
+```mermaid
+erDiagram
+    SUPPLIER ||--o{ PRODUCT_SUPPLIER : "供货"
+    HOSIERY_PRODUCT ||--o{ PRODUCT_SUPPLIER : "采购来源"
+
+    SUPPLIER {
+        uuid id PK
+        text name
+        enum supplier_kind "工厂、工贸一体、电商、贸易、品牌、经销等"
+        enum dropship_scope "不代发、国内、国外、国内和国外"
+        text dropship_domestic_address "可空"
+        text dropship_international_address "可空"
+        text platform "默认 1688"
+        text platform_shop_url
+        integer platform_years
+        text supplier_rating
+        text platform_badge
+        text main_business
+        text legal_name
+        date founded_on
+        text legal_representative
+        text enterprise_status
+        numeric area_sqm
+        integer employee_count
+        integer production_employee_count
+        integer equipment_count
+        text equipment_summary
+        text core_materials
+        text warehouse_province
+        integer online_platform_count
+        numeric oem_percent
+        numeric odm_percent
+        integer rd_engineer_count
+        integer annual_new_style_count
+        integer sample_lead_days
+        text quality_inspection_type
+        text province
+        text city
+        text district
+        text address
+        text contact_name
+        text contact_phone
+        text contact_wechat
+        text notes
+        timestamptz archived_at
+    }
+    PRODUCT_SUPPLIER {
+        uuid product_id PK,FK
+        uuid supplier_id PK,FK
+        text supplier_sku
+        text source_url
+        integer min_order_quantity
+        numeric quote_price
+        text currency
+        integer lead_time_days
+        boolean is_primary
+        text notes
+    }
+```
+
+- 供应商与工厂统一为 `SUPPLIER`。`kind` 描述上游主体类型，当前包括工厂、工贸一体、电子商务公司、贸易公司、品牌方、经销商、批发商、代理商、个体经营者和其他。生产能力字段作为供应商可选属性，非生产型供应商可以留空。
+- `dropship_scope` 描述代发能力，取值为不代发、代发国内、代发国外、代发国内和国外；国内与国外代发地址分别保存且允许为空。
+- 商品与供应商通过 `PRODUCT_SUPPLIER` 多对多关联。同一丝袜商品可以保留多个备选供应商，同一供应商可供应多个商品。供应商货号、商品来源链接、MOQ、报价、币种、交期和主要供应商标记属于采购关系本身。

@@ -314,3 +314,25 @@ a {
   border: 0;
   min-width: 0;
 }
+
+.supplier-editor .heading > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+.supplier-grid {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.supplier-grid .span-2 {
+  grid-column: span 2;
+}
+.inline-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+@media (max-width: 720px) {
+  .supplier-grid .span-2 {
+    grid-column: auto;
+  }
+}

@@ -7,8 +7,8 @@ export function Shell({
   onLogout,
   children,
 }: {
-  tab: "works" | "products";
-  onSelect: (tab: "works" | "products") => void;
+  tab: "works" | "products" | "suppliers";
+  onSelect: (tab: "works" | "products" | "suppliers") => void;
   name: string;
   onLogout: () => void;
   children: ReactNode;
@@ -29,6 +29,12 @@ export function Shell({
             onClick={() => onSelect("products")}
           >
             丝袜商品
+          </button>
+          <button
+            aria-current={tab === "suppliers" ? "page" : undefined}
+            onClick={() => onSelect("suppliers")}
+          >
+            丝袜供应商
           </button>
         </nav>
       </aside>

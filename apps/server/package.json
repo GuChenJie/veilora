@@ -6,7 +6,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm build && node --test 'dist/works/*.spec.js'",
+    "test": "pnpm build && node --test 'dist/works/*.spec.js' 'dist/suppliers/*.spec.js'",
     "test:integration": "tsc -p tsconfig.test.json && node --env-file-if-exists=.env --test 'dist-test/test/*.e2e-spec.js'",
     "db:create": "typeorm migration:create",
     "db:migrate": "pnpm build && node --env-file-if-exists=.env dist/database/migrate.js",

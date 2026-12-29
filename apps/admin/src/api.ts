@@ -29,7 +29,7 @@ export async function api<T = void>(
 }
 export function send<T = void>(
   path: string,
-  method: "POST" | "PUT",
+  method: "POST" | "PUT" | "DELETE",
   body?: unknown,
 ) {
   return api<T>(path, {

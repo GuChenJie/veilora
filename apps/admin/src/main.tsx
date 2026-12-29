@@ -3,15 +3,32 @@ import { createRoot } from "react-dom/client";
 import { api, ApiError, send } from "./api";
 import { Shell } from "./layout/Shell";
 import { ProductsPage } from "./products/ProductsPage";
+import { SuppliersPage } from "./suppliers/SuppliersPage";
 import { WorksPage } from "./works/WorksPage";
 import "./style.css";
 
 type Session = { publicName: string; expiresAt: string };
+type AdminRoute = "works" | "products" | "suppliers";
+const adminRoutes: AdminRoute[] = ["works", "products", "suppliers"];
+function routeFromHash(): AdminRoute {
+  const route = window.location.hash.replace(/^#\/?/, "");
+  return adminRoutes.includes(route as AdminRoute)
+    ? (route as AdminRoute)
+    : "works";
+}
 function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"works" | "products">("works");
+  const [tab, setTab] = useState<AdminRoute>(routeFromHash);
+  useEffect(() => {
+    const syncRoute = () => setTab(routeFromHash());
+    window.addEventListener("hashchange", syncRoute);
+    return () => window.removeEventListener("hashchange", syncRoute);
+  }, []);
+  function navigate(route: AdminRoute) {
+    window.location.hash = `/${route}`;
+  }
   useEffect(() => {
     api<Session>("/session")
       .then(setSession)
@@ -101,7 +118,7 @@ function App() {
   return (
     <Shell
       tab={tab}
-      onSelect={setTab}
+      onSelect={navigate}
       name={session.publicName}
       onLogout={logout}
     >
@@ -112,8 +129,10 @@ function App() {
       )}
       {tab === "works" ? (
         <WorksPage onExpired={expired} />
-      ) : (
+      ) : tab === "products" ? (
         <ProductsPage onExpired={expired} />
+      ) : (
+        <SuppliersPage onExpired={expired} />
       )}
     </Shell>
   );
