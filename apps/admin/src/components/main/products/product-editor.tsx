@@ -146,12 +146,16 @@ export default function ProductEditor({
   catalog,
   tags,
   onClose,
+  onMissing,
+  onSaved,
   onExpired,
 }: {
   id: string | null;
   catalog: Catalog;
   tags: Tag[];
   onClose: () => void;
+  onMissing: () => void;
+  onSaved: (id: string) => void;
   onExpired: () => void;
 }) {
   const locale = useLocale();
@@ -167,9 +171,11 @@ export default function ProductEditor({
   const fail = useCallback(
     (error: unknown) => {
       if (error instanceof ApiError && error.status === 401) onExpired();
+      else if (error instanceof ApiError && error.status === 404 && id)
+        onMissing();
       else setError((error as Error).message);
     },
-    [onExpired],
+    [id, onExpired, onMissing],
   );
   const load = useCallback(async (id: string) => {
     const { archivedAt, ...draft } = await api<
@@ -240,9 +246,11 @@ export default function ProductEditor({
         recordId ? "PUT" : "POST",
         value,
       );
+      const wasNew = !recordId;
       setRecordId(id);
       await load(id);
       setMessage(t("productSaved"));
+      if (wasNew) onSaved(id);
       window.scrollTo({ top: 0 });
     } catch (error) {
       fail(error);

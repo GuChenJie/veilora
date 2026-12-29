@@ -252,6 +252,9 @@
   .admin-feature .heading {
     @apply mb-6 justify-between;
   }
+  .admin-feature .search-row {
+    @apply items-end;
+  }
   .admin-feature h1 {
     @apply text-heading-six font-semibold text-gray-800 dark:text-white/90;
   }

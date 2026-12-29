@@ -7,14 +7,9 @@ import ComponentCard from "@/components/common/component-card";
 import { useSession } from "@/context/session-context";
 import PageBreadcrumb from "@/components/common/page-breadcrumb";
 import { PlusIcon } from "@/icons";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useState,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, send, type ProductSummary, type Tag } from "@/api";
 import {
   Table,
@@ -33,13 +28,17 @@ export type Catalog = {
   brands: Brand[];
 };
 type ListRow = ProductSummary & { category: string };
-export default function ProductsPage() {
+export default function ProductsPage({
+  editorId,
+}: {
+  editorId?: string | null;
+}) {
   const { expire: onExpired } = useSession();
   const t = useTranslations("products");
+  const router = useRouter();
   const [rows, setRows] = useState<ListRow[]>([]);
   const [catalog, setCatalog] = useState<Catalog>();
   const [tags, setTags] = useState<Tag[]>([]);
-  const [editor, setEditor] = useState<string | null>(null);
   const [brandId, setBrandId] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -65,12 +64,9 @@ export default function ProductsPage() {
     void loadCatalog().catch(fail);
     api<Tag[]>("/api/public/tags").then(setTags).catch(fail);
   }, [fail, loadCatalog]);
-  const reloadList = useEffectEvent(() => {
-    void loadList(query).catch(fail);
-  });
   useEffect(() => {
-    if (!editor) reloadList();
-  }, [editor]);
+    if (editorId === undefined) void loadList("").catch(fail);
+  }, [editorId, fail, loadList]);
   async function submitBrand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -101,14 +97,16 @@ export default function ProductsPage() {
       setBusy(false);
     }
   }
-  if (editor && catalog)
+  if (editorId !== undefined && catalog)
     return (
       <ProductEditor
-        key={editor}
-        id={editor === "new" ? null : editor}
+        key={editorId ?? "new"}
+        id={editorId}
         catalog={catalog}
         tags={tags.filter((tag) => tag.group === "occasion")}
-        onClose={() => setEditor(null)}
+        onClose={() => router.push("/products")}
+        onMissing={() => router.replace("/products")}
+        onSaved={(id) => router.replace(`/products/edit/${id}`)}
         onExpired={onExpired}
       />
     );
@@ -120,7 +118,7 @@ export default function ProductsPage() {
           type="button"
           variant="default"
           disabled={!catalog?.brands.length}
-          onClick={() => setEditor("new")}
+          onClick={() => router.push("/products/add")}
         >
           <PlusIcon aria-hidden="true" />
           {t("newProduct")}
@@ -143,7 +141,7 @@ export default function ProductsPage() {
             setError("");
             void loadList(query).catch(fail);
           }}
-          className="cluster"
+          className="cluster search-row"
         >
           <label>
             {t("findProducts")}
@@ -181,7 +179,7 @@ export default function ProductsPage() {
                       <Button
                         type="button"
                         variant="link"
-                        onClick={() => setEditor(row.id)}
+                        onClick={() => router.push(`/products/edit/${row.id}`)}
                       >
                         {row.modelNumber}
                         {row.name ? ` · ${row.name}` : ""}

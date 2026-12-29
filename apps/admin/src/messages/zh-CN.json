@@ -339,10 +339,10 @@
     "label": "管理导航",
     "menu": "内容管理",
     "works": "穿搭作品",
-    "products": "丝袜商品",
+    "products": "商品",
     "close": "关闭侧栏",
     "description": "管理后台导航菜单",
-    "suppliers": "丝袜供应商"
+    "suppliers": "供应商"
   },
   "auth": {
     "title": "登录管理后台",

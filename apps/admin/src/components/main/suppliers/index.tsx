@@ -16,6 +16,7 @@ import {
 import { api, ApiError, send } from "@/api";
 import { useSession } from "@/context/session-context";
 import { PlusIcon } from "@/icons";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -39,12 +40,6 @@ type LegalEntityType =
   | "branch"
   | "natural_person"
   | "other";
-type ProductOption = {
-  id: string;
-  brand: string;
-  modelNumber: string;
-  displayName: string | null;
-};
 type ProductLink = {
   productId: string;
   supplierSku: string | null;
@@ -99,15 +94,13 @@ const fresh: SupplierForm = {
   products: [],
 };
 const text = (value: string) => value.trim() || null;
-const number = (value: string) => (value === "" ? null : Number(value));
 
-export default function Suppliers() {
+export default function Suppliers({ editorId }: { editorId?: string | null }) {
   const { expire: onExpired } = useSession();
   const t = useTranslations("suppliers");
+  const router = useRouter();
   const [rows, setRows] = useState<ListRow[]>([]);
-  const [productOptions, setProductOptions] = useState<ProductOption[]>([]);
   const [query, setQuery] = useState("");
-  const [editingId, setEditingId] = useState<string | null | undefined>();
   const [form, setForm] = useState<SupplierForm>(fresh);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -127,71 +120,31 @@ export default function Suppliers() {
     );
   }, []);
   useEffect(() => {
-    void loadList().catch(fail);
-    api<ProductOption[]>("/suppliers/product-options")
-      .then(setProductOptions)
-      .catch(fail);
-  }, [fail, loadList]);
-
-  async function edit(id: string) {
+    if (editorId === undefined) {
+      void loadList().catch(fail);
+      return;
+    }
+    if (editorId === null) {
+      setForm(structuredClone(fresh));
+      setError("");
+      setMessage("");
+      return;
+    }
     setBusy(true);
     setError("");
-    try {
-      setForm(await api<SupplierForm>(`/suppliers/${id}`));
-      setEditingId(id);
-      setMessage("");
-    } catch (reason) {
-      fail(reason);
-    } finally {
-      setBusy(false);
-    }
-  }
-  function create() {
-    setForm(structuredClone(fresh));
-    setEditingId(null);
-    setError("");
-    setMessage("");
-  }
-  function updateProduct(index: number, patch: Partial<ProductLink>) {
-    setForm((current) => ({
-      ...current,
-      products: current.products.map((item, i) =>
-        i === index ? { ...item, ...patch } : item,
-      ),
-    }));
-  }
-  function markPrimary(index: number, checked: boolean) {
-    setForm((current) => ({
-      ...current,
-      products: current.products.map((item, i) => ({
-        ...item,
-        isPrimary: checked ? i === index : i === index ? false : item.isPrimary,
-      })),
-    }));
-  }
-  function addProduct() {
-    const product = productOptions.find(
-      (option) => !form.products.some((item) => item.productId === option.id),
-    );
-    if (!product) return;
-    setForm((current) => ({
-      ...current,
-      products: [
-        ...current.products,
-        {
-          productId: product.id,
-          supplierSku: null,
-          sourceUrl: null,
-          minOrderQuantity: null,
-          quotePrice: null,
-          currency: "CNY",
-          leadTimeDays: null,
-          isPrimary: false,
-          notes: null,
-        },
-      ],
-    }));
-  }
+    api<SupplierForm>(`/suppliers/${editorId}`)
+      .then((value) => {
+        setForm(value);
+        setMessage("");
+      })
+      .catch((reason) => {
+        if (reason instanceof ApiError && reason.status === 404)
+          router.replace("/suppliers");
+        else fail(reason);
+      })
+      .finally(() => setBusy(false));
+  }, [editorId, fail, loadList, router]);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -199,13 +152,13 @@ export default function Suppliers() {
     setMessage("");
     try {
       const result = await send<{ id: string }>(
-        editingId ? `/suppliers/${editingId}` : "/suppliers",
-        editingId ? "PUT" : "POST",
+        editorId ? `/suppliers/${editorId}` : "/suppliers",
+        editorId ? "PUT" : "POST",
         form,
       );
-      setEditingId(result.id);
       setForm(await api<SupplierForm>(`/suppliers/${result.id}`));
       setMessage(t("saved"));
+      if (editorId === null) router.replace(`/suppliers/edit/${result.id}`);
     } catch (reason) {
       fail(reason);
     } finally {
@@ -213,11 +166,11 @@ export default function Suppliers() {
     }
   }
   async function archive() {
-    if (!editingId) return;
+    if (!editorId) return;
     setBusy(true);
     setError("");
     try {
-      await send(`/suppliers/${editingId}`, "DELETE");
+      await send(`/suppliers/${editorId}`, "DELETE");
       setMessage(t("archivedMessage"));
       await loadList(query);
     } catch (reason) {
@@ -227,19 +180,19 @@ export default function Suppliers() {
     }
   }
 
-  if (editingId !== undefined) {
+  if (editorId !== undefined) {
     return (
       <>
-        <PageBreadcrumb title={editingId ? t("editTitle") : t("newTitle")}>
+        <PageBreadcrumb title={editorId ? t("editTitle") : t("newTitle")}>
           <div className="cluster">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setEditingId(undefined)}
+              onClick={() => router.push("/suppliers")}
             >
               {t("backToList")}
             </Button>
-            {editingId && (
+            {editorId && (
               <Button
                 type="button"
                 variant="destructive"
@@ -320,162 +273,6 @@ export default function Suppliers() {
               </label>
             </div>
           </ComponentCard>
-          <ComponentCard
-            title={
-              <div className="flex items-center justify-between gap-3">
-                <span>{t("linkedProducts")}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!productOptions.length}
-                  onClick={addProduct}
-                >
-                  <PlusIcon aria-hidden="true" />
-                  {t("addProduct")}
-                </Button>
-              </div>
-            }
-          >
-            <p className="muted">{t("linkedProductsDescription")}</p>
-            {form.products.map((link, index) => (
-              <div className="subform" key={`${link.productId}-${index}`}>
-                <label>
-                  {t("product")}
-                  <select
-                    value={link.productId}
-                    onChange={(event) =>
-                      updateProduct(index, { productId: event.target.value })
-                    }
-                  >
-                    {productOptions.map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.brand} · {product.modelNumber}
-                        {product.displayName ? ` · ${product.displayName}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="form-grid">
-                  <label>
-                    {t("supplierSku")}
-                    <input
-                      value={link.supplierSku ?? ""}
-                      onChange={(event) =>
-                        updateProduct(index, {
-                          supplierSku: text(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    {t("minimumOrderQuantity")}
-                    <input
-                      type="number"
-                      min="0"
-                      value={link.minOrderQuantity ?? ""}
-                      onChange={(event) =>
-                        updateProduct(index, {
-                          minOrderQuantity: number(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    {t("quotePrice")}
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={link.quotePrice ?? ""}
-                      onChange={(event) =>
-                        updateProduct(index, {
-                          quotePrice: number(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    {t("currency")}
-                    <input
-                      value={link.currency ?? ""}
-                      onChange={(event) =>
-                        updateProduct(index, {
-                          currency:
-                            text(event.target.value)?.toUpperCase() ?? null,
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    {t("leadTimeDays")}
-                    <input
-                      type="number"
-                      min="0"
-                      value={link.leadTimeDays ?? ""}
-                      onChange={(event) =>
-                        updateProduct(index, {
-                          leadTimeDays: number(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="sm:col-span-2">
-                    {t("sourceUrl")}
-                    <input
-                      type="url"
-                      value={link.sourceUrl ?? ""}
-                      onChange={(event) =>
-                        updateProduct(index, {
-                          sourceUrl: text(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="sm:col-span-2">
-                    {t("linkNotes")}
-                    <textarea
-                      rows={2}
-                      value={link.notes ?? ""}
-                      onChange={(event) =>
-                        updateProduct(index, {
-                          notes: text(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                </div>
-                <div className="cluster">
-                  <label className="flex! flex-row! items-center! gap-2!">
-                    <input
-                      type="checkbox"
-                      checked={link.isPrimary}
-                      onChange={(event) =>
-                        markPrimary(index, event.target.checked)
-                      }
-                    />
-                    {t("primarySupplier")}
-                  </label>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    onClick={() =>
-                      setForm((current) => ({
-                        ...current,
-                        products: current.products.filter(
-                          (_, i) => i !== index,
-                        ),
-                      }))
-                    }
-                  >
-                    {t("removeLink")}
-                  </Button>
-                </div>
-              </div>
-            ))}
-            {!form.products.length && (
-              <p className="muted">{t("noLinkedProducts")}</p>
-            )}
-          </ComponentCard>
           <ComponentCard title={t("internalNotes")}>
             <textarea
               rows={4}
@@ -497,7 +294,7 @@ export default function Suppliers() {
   return (
     <>
       <PageBreadcrumb title={t("title")}>
-        <Button type="button" onClick={create}>
+        <Button type="button" onClick={() => router.push("/suppliers/add")}>
           <PlusIcon aria-hidden="true" />
           {t("newSupplier")}
         </Button>
@@ -509,7 +306,7 @@ export default function Suppliers() {
       )}
       <ComponentCard title={t("listTitle")}>
         <form
-          className="cluster"
+          className="cluster search-row"
           onSubmit={(event) => {
             event.preventDefault();
             setError("");
@@ -548,7 +345,7 @@ export default function Suppliers() {
                         type="button"
                         variant="link"
                         disabled={busy}
-                        onClick={() => void edit(row.id)}
+                        onClick={() => router.push(`/suppliers/edit/${row.id}`)}
                       >
                         {row.name}
                       </Button>

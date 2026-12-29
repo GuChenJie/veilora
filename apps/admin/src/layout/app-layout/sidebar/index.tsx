@@ -63,7 +63,8 @@ export default function AppSidebar() {
           )}
           <ul className="space-y-1.5">
             {navItems.map(({ href, key, icon: Icon }) => {
-              const active = pathname === href;
+              const active =
+                pathname === href || pathname.startsWith(`${href}/`);
               return (
                 <li key={key}>
                   <Link
