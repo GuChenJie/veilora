@@ -34,22 +34,10 @@ export class ProductsService {
     private readonly tags: TagsService,
   ) {}
 
-  async catalog() {
-    const rows = await this.database.manager
-      .getRepository(brands)
-      .find({ order: { displayName: "ASC" } });
-    const aliases = await this.database.manager
-      .getRepository(brandAliases)
-      .find({ order: { alias: "ASC" } });
+  catalog() {
     return {
       categories: categoryRows,
       fibers: fiberCodes,
-      brands: rows.map((row) => ({
-        ...row,
-        aliases: aliases
-          .filter((alias) => alias.brandId === row.id)
-          .map((alias) => alias.alias),
-      })),
     };
   }
   async saveBrand(data: z.infer<typeof brandDto>, id?: string) {
@@ -87,26 +75,17 @@ export class ProductsService {
       .addSelect("products.displayName", "name")
       .addSelect("products.categoryCode", "category")
       .addSelect("products.archivedAt", "archivedAt")
-      .innerJoin(brands.options.name, "brands", "products.brandId = brands.id")
-      .orderBy("brands.displayName", "ASC")
-      .addOrderBy("products.modelNumber", "ASC");
+      .leftJoin(brands.options.name, "brands", "products.brandId = brands.id")
+      .orderBy("products.modelNumber", "ASC");
     if (query) {
-      const aliases = db
-        .getRepository(brandAliases)
-        .createQueryBuilder("brandAliases")
-        .select("1")
-        .where(
-          "brandAliases.brandId = brands.id AND brandAliases.alias ILIKE :search",
-        );
       productsQuery.where(
-        `brands.displayName ILIKE :search OR products.modelNumber ILIKE :search
-        OR products.displayName ILIKE :search OR EXISTS (${aliases.getQuery()})`,
+        "products.modelNumber ILIKE :search OR products.displayName ILIKE :search",
         { search },
       );
     }
     return productsQuery.getRawMany<{
       id: string;
-      brand: string;
+      brand: string | null;
       modelNumber: string;
       name: string | null;
       category: string;
@@ -139,7 +118,6 @@ export class ProductsService {
             throw new ConflictException("Archived products are read-only");
         }
         const product = {
-          brandId: data.brandId,
           modelNumber: data.modelNumber,
           displayName: data.displayName ?? null,
           categoryCode: data.categoryCode,
@@ -152,7 +130,8 @@ export class ProductsService {
         if (id) await repository.update({ id }, product);
         const productId =
           id ??
-          ((await repository.insert(product)).identifiers[0].id as string);
+          ((await repository.insert({ ...product, brandId: null }))
+            .identifiers[0].id as string);
         const existingColors = await tx
           .getRepository(colors)
           .findBy({ productId: productId });
@@ -317,7 +296,7 @@ export class ProductsService {
       .createQueryBuilder("products")
       .addSelect("brands.displayName", "brand")
       .addSelect("productDesigns.attributes", "design")
-      .innerJoin(brands.options.name, "brands", "brands.id = products.brandId")
+      .leftJoin(brands.options.name, "brands", "brands.id = products.brandId")
       .leftJoin(
         productDesigns.options.name,
         "productDesigns",
@@ -325,7 +304,7 @@ export class ProductsService {
       )
       .where("products.id = :id", { id })
       .getRawAndEntities<{
-        brand: string;
+        brand: string | null;
         design: Record<string, unknown> | null;
       }>();
     if (!product) throw new NotFoundException();
@@ -374,7 +353,6 @@ export class ProductsService {
         gussetRows,
       } = await this.record(tx, id);
       const {
-        brandId,
         modelNumber,
         displayName,
         categoryCode,
@@ -385,7 +363,6 @@ export class ProductsService {
         archivedAt,
       } = product;
       return {
-        brandId,
         modelNumber,
         displayName,
         categoryCode,

@@ -36,7 +36,6 @@ export const brandDto = z.strictObject({
   aliases: z.array(label).max(40).default([]),
 });
 export const productDto = z.strictObject({
-  brandId: id,
   modelNumber: label,
   displayName: label.nullish(),
   categoryCode: z.enum(categoryCodes),

@@ -37,10 +37,9 @@ export class SuppliersService {
       .addSelect("product.modelNumber", "modelNumber")
       .addSelect("product.displayName", "displayName")
       .addSelect("brand.displayName", "brand")
-      .innerJoin(brands.options.name, "brand", "brand.id = product.brandId")
+      .leftJoin(brands.options.name, "brand", "brand.id = product.brandId")
       .where("product.archivedAt IS NULL")
-      .orderBy("brand.displayName", "ASC")
-      .addOrderBy("product.modelNumber", "ASC")
+      .orderBy("product.modelNumber", "ASC")
       .getRawMany();
   }
 

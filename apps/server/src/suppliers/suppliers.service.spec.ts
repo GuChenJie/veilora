@@ -306,6 +306,10 @@ test("product options returns active catalog rows", async () => {
       calls.push(["innerJoin", ...args]);
       return this;
     },
+    leftJoin(...args: unknown[]) {
+      calls.push(["leftJoin", ...args]);
+      return this;
+    },
     where(...args: unknown[]) {
       calls.push(["where", ...args]);
       return this;

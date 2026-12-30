@@ -71,7 +71,9 @@ export default async function WorkPage({ params }: Context) {
                     <div key={`${link.productId}:${link.purpose}`}>
                       {[
                         words[link.purpose],
-                        `${product.brand} ${product.modelNumber}`,
+                        product.brand
+                          ? `${product.brand} ${product.modelNumber}`
+                          : product.modelNumber,
                         product.name,
                         variant?.color,
                         variant?.brandColorCode,

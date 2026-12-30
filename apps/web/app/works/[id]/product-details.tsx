@@ -170,7 +170,8 @@ export function ProductDetails({
   return (
     <article className="product-details">
       <h3>
-        {product.brand} {product.modelNumber}
+        {product.brand ? `${product.brand} ` : ""}
+        {product.modelNumber}
         {product.name ? ` · ${product.name}` : ""}
       </h3>
       <dl>

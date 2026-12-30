@@ -46,7 +46,7 @@ export type Tag = {
 };
 export type ProductSummary = {
   id: string;
-  brand: string;
+  brand: string | null;
   modelNumber: string;
   name: string | null;
   archivedAt: string | null;

@@ -9,8 +9,8 @@ import PageBreadcrumb from "@/components/common/page-breadcrumb";
 import { PlusIcon } from "@/icons";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, ApiError, send, type ProductSummary, type Tag } from "@/api";
+import { useCallback, useEffect, useState } from "react";
+import { api, ApiError, type ProductSummary, type Tag } from "@/api";
 import {
   Table,
   TableBody,
@@ -21,11 +21,9 @@ import {
 import ProductEditor from "./product-editor";
 import { categoryNames } from "./product-form";
 
-type Brand = { id: string; displayName: string; aliases: string[] };
 export type Catalog = {
   categories: [string, string | null][];
   fibers: string[];
-  brands: Brand[];
 };
 type ListRow = ProductSummary & { category: string };
 export default function ProductsPage({
@@ -39,11 +37,8 @@ export default function ProductsPage({
   const [rows, setRows] = useState<ListRow[]>([]);
   const [catalog, setCatalog] = useState<Catalog>();
   const [tags, setTags] = useState<Tag[]>([]);
-  const [brandId, setBrandId] = useState("");
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
-  const [busy, setBusy] = useState(false);
   const fail = useCallback(
     (error: unknown) => {
       if (error instanceof ApiError && error.status === 401) onExpired();
@@ -67,36 +62,6 @@ export default function ProductsPage({
   useEffect(() => {
     if (editorId === undefined) void loadList("").catch(fail);
   }, [editorId, fail, loadList]);
-  async function submitBrand(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setStatus("");
-    setBusy(true);
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    try {
-      await send(
-        brandId ? `/brands/${brandId}` : "/brands",
-        brandId ? "PUT" : "POST",
-        {
-          displayName: data.get("name"),
-          aliases: String(data.get("aliases") ?? "")
-            .split("\n")
-            .map((alias) => alias.trim())
-            .filter(Boolean),
-        },
-      );
-      await loadCatalog();
-      await loadList(query);
-      setBrandId("");
-      form.reset();
-      setStatus(t("brandSaved"));
-    } catch (error) {
-      fail(error);
-    } finally {
-      setBusy(false);
-    }
-  }
   if (editorId !== undefined && catalog)
     return (
       <ProductEditor
@@ -110,14 +75,12 @@ export default function ProductsPage({
         onExpired={onExpired}
       />
     );
-  const brand = catalog?.brands.find((row) => row.id === brandId);
   return (
     <>
       <PageBreadcrumb title={t("productsTitle")}>
         <Button
           type="button"
           variant="default"
-          disabled={!catalog?.brands.length}
           onClick={() => router.push("/products/add")}
         >
           <PlusIcon aria-hidden="true" />
@@ -127,11 +90,6 @@ export default function ProductsPage({
       {error && (
         <p role="alert" className="error">
           {error}
-        </p>
-      )}
-      {status && (
-        <p role="status" className="success">
-          {status}
         </p>
       )}
       <ComponentCard title={t("productList")}>
@@ -146,7 +104,7 @@ export default function ProductsPage({
           <label>
             {t("findProducts")}
             <input
-              placeholder={t("brandAliasModelNumberOrProduct")}
+              placeholder={t("modelNumberOrProduct")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -160,16 +118,13 @@ export default function ProductsPage({
             <Table className="product-list">
               <TableHeader>
                 <TableRow>
-                  {[
-                    t("product"),
-                    t("brand"),
-                    t("primaryCategory"),
-                    t("status"),
-                  ].map((label) => (
-                    <TableCell key={label} isHeader scope="col">
-                      {label}
-                    </TableCell>
-                  ))}
+                  {[t("product"), t("primaryCategory"), t("status")].map(
+                    (label) => (
+                      <TableCell key={label} isHeader scope="col">
+                        {label}
+                      </TableCell>
+                    ),
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -185,7 +140,6 @@ export default function ProductsPage({
                         {row.name ? ` · ${row.name}` : ""}
                       </Button>
                     </TableCell>
-                    <TableCell>{row.brand}</TableCell>
                     <TableCell>
                       {categoryNames[row.category]
                         ? t(categoryNames[row.category])
@@ -202,46 +156,6 @@ export default function ProductsPage({
         ) : (
           <p className="muted">{t("noMatchingProducts")}</p>
         )}
-      </ComponentCard>
-      <ComponentCard title={t("brandRecords")}>
-        <label>
-          {t("selectABrand")}
-          <select
-            value={brandId}
-            onChange={(event) => setBrandId(event.target.value)}
-          >
-            <option value="">{t("addABrand")}</option>
-            {catalog?.brands.map((item) => (
-              <option value={item.id} key={item.id}>
-                {item.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <form key={brandId} onSubmit={submitBrand} className="stack">
-          <label>
-            {t("officialDisplayName")}
-            <input
-              name="name"
-              defaultValue={brand?.displayName}
-              required
-              maxLength={200}
-            />
-          </label>
-          <label>
-            {t("confirmedAliasesOnePerLine")}
-            <textarea
-              name="aliases"
-              defaultValue={brand?.aliases.join("\n")}
-              rows={3}
-            />
-          </label>
-          <div>
-            <Button type="submit" variant="outline" disabled={busy}>
-              {t("saveBrand")}
-            </Button>
-          </div>
-        </form>
       </ComponentCard>
     </>
   );

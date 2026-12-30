@@ -113,7 +113,8 @@ export default function WorkAssociations({
             <div className="option-row" key={`${link.productId}:${index}`}>
               <div className="cluster">
                 <b>
-                  {row?.brand} {row?.modelNumber} {row?.name}
+                  {row?.brand ? `${row.brand} ` : ""}
+                  {row?.modelNumber} {row?.name}
                 </b>
                 <select
                   aria-label={t("productPurpose")}
@@ -259,7 +260,8 @@ export default function WorkAssociations({
             .filter((row) => !row.archivedAt)
             .map((product) => (
               <option key={product.id} value={product.id}>
-                {product.brand} {product.modelNumber} {product.name}
+                {product.brand ? `${product.brand} ` : ""}
+                {product.modelNumber} {product.name}
               </option>
             ))}
         </select>

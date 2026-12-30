@@ -18,7 +18,7 @@ export type Tag = {
 };
 export type Product = {
   id: string;
-  brand: string;
+  brand: string | null;
   modelNumber: string;
   name: string | null;
   category: string;

@@ -347,21 +347,6 @@ export default function ProductEditor({
             <ComponentCard title={t("productIdentity")}>
               <div className="form-grid">
                 <label>
-                  {t("brand")}
-                  <select
-                    required
-                    value={value.brandId}
-                    onChange={(event) => update("brandId", event.target.value)}
-                  >
-                    <Choices
-                      options={Object.fromEntries(
-                        catalog.brands.map((row) => [row.id, row.displayName]),
-                      )}
-                      placeholder={t("selectABrand")}
-                    />
-                  </select>
-                </label>
-                <label>
                   {t("modelNumber")}
                   <input
                     required

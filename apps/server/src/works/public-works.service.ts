@@ -254,8 +254,7 @@ export class PublicWorksService {
           )
           .where("workProducts.workId = :id")
           .setParameters({ id })
-          .orderBy("products.brandId", "ASC")
-          .addOrderBy("products.modelNumber", "ASC")
+          .orderBy("products.modelNumber", "ASC")
           .addOrderBy("workProducts.purpose", "ASC")
           .getRawMany<{
             linkId: string;

@@ -426,7 +426,7 @@ export const brandAliases = new EntitySchema<BrandAlias>({
 
 export interface HosieryProduct {
   id: string;
-  brandId: string;
+  brandId: string | null;
   modelNumber: string;
   categoryCode: string;
   displayName: string | null;
@@ -441,7 +441,7 @@ export const products = new EntitySchema<HosieryProduct>({
   tableName: "hosiery_product",
   columns: {
     id: { type: "uuid", primary: true, generated: "uuid" },
-    brandId: { type: "uuid", name: "brand_id" },
+    brandId: { type: "uuid", name: "brand_id", nullable: true },
     modelNumber: { type: "text", name: "model_number" },
     categoryCode: { type: "text", name: "category_code" },
     displayName: { type: "text", name: "display_name", nullable: true },

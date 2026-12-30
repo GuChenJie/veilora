@@ -181,7 +181,6 @@ export type Gusset = {
   attributes: Attr;
 };
 export type ProductForm = {
-  brandId: string;
   modelNumber: string;
   displayName: string | null;
   categoryCode: string;
@@ -203,7 +202,6 @@ export type ProductForm = {
   tagIds: string[];
 };
 export const fresh: ProductForm = {
-  brandId: "",
   modelNumber: "",
   displayName: null,
   categoryCode: "",
