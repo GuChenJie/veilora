@@ -56,6 +56,23 @@ class AuthController {
   @Get() @UseGuards(AdminGuard) current(@Req() req: AdminRequest) {
     return req.admin;
   }
+  @Post("password")
+  @HttpCode(204)
+  @UseGuards(AdminGuard)
+  async changePassword(@Body() body: unknown, @Req() req: AdminRequest) {
+    const { currentPassword, newPassword } = input(
+      z.strictObject({
+        currentPassword: z.string().min(1).max(256),
+        newPassword: z.string().min(8).max(128),
+      }),
+      body,
+    );
+    await this.auth.changePassword(
+      req.admin.userId,
+      currentPassword,
+      newPassword,
+    );
+  }
   @Post("logout")
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {

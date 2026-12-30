@@ -1,4 +1,4 @@
-import { hashPassword } from "../auth/password";
+import { hashPassword, validatePasswordPolicy } from "../auth/password";
 import { vocabulary } from "../tags/vocabulary";
 import { categoryRows, fiberCodes } from "../products/catalog";
 import { createDataSource } from "./data-source";
@@ -31,9 +31,12 @@ async function main() {
           );
         const password =
           process.env.INITIAL_ADMIN_PASSWORD ?? (allowDefault ? "admin" : "");
-        if (password.length < 12 && !(allowDefault && password === "admin"))
+        if (
+          validatePasswordPolicy(password) !== null &&
+          !(allowDefault && password === "admin")
+        )
           throw new Error(
-            "Set INITIAL_ADMIN_PASSWORD (at least 12 characters) before initializing admin",
+            "Set INITIAL_ADMIN_PASSWORD to 8-128 ASCII characters with uppercase, lowercase, number, and special character, with no whitespace",
           );
         const owner = await tx
           .getRepository(users)

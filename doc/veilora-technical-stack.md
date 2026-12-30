@@ -12,7 +12,7 @@
 | `apps/admin`  | 独立的管理后台，负责逐套上传、排图、预览、审核、商品录入和供应商采购关系维护。使用 Next.js 16 App Router、React 19、TypeScript、Tailwind CSS v4，复用 TailAdmin 官方 Next.js 免费版。 |
 | `apps/server` | NestJS 服务，统一负责管理员鉴权、发布规则、媒体访问、推荐和统计。首版搭配 PostgreSQL、`pg` 和 TypeORM；仅 Server 服务直接访问数据库。                                                 |
 
-后台仅通过私有网络访问，使用预置管理员的账号密码登录；初始密码、迁移时保留凭据及登录有效期见[用户与角色设计](veilora-admin-access.md)。首版不做密码找回或重置。后续仍需确认 API 契约与共享包、界面语言偏好的存储实现，以及媒体交付实现和备份周期、测试和部署。OpenAPI 客户端为待确认建议。未公开作品详情必须返回真实 HTTP 404；作品暂停或图片失去公开资格后，旧展示图地址必须不可访问。
+后台仅通过私有网络访问，使用预置管理员的账号密码登录；初始密码、迁移时保留凭据及登录有效期见[用户与角色设计](veilora-admin-access.md)。首版允许已登录管理员校验当前密码后修改自己的密码，但不做忘记密码找回或未登录重置。后续仍需确认 API 契约与共享包、界面语言偏好的存储实现，以及媒体交付实现和备份周期、测试和部署。OpenAPI 客户端为待确认建议。未公开作品详情必须返回真实 HTTP 404；作品暂停或图片失去公开资格后，旧展示图地址必须不可访问。
 
 AI 辅助开发遵循[仓库工程约定](../AGENTS.md)以及[公开站](../apps/web/AGENTS.md)、[管理后台](../apps/admin/AGENTS.md)、[Server 服务](../apps/server/AGENTS.md)各自的 `AGENTS.md`。NestJS 目录示例及拆分规则见[后端目录与代码生成规范](veilora-nestjs-structure.md)。
 

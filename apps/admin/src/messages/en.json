@@ -330,7 +330,8 @@
     "language": "Language",
     "account": "Administrator account",
     "signOut": "Sign out",
-    "toggleSidebar": "Toggle sidebar"
+    "toggleSidebar": "Toggle sidebar",
+    "accountSettings": "Account settings"
   },
   "sidebar": {
     "label": "Admin navigation",
@@ -421,5 +422,34 @@
     "partnership": "Partnership",
     "branch": "Branch",
     "naturalPerson": "Natural person"
+  },
+  "accountSettings": {
+    "title": "Account settings",
+    "securityTitle": "Account security",
+    "changePassword": "Change password",
+    "changePasswordDescription": "Update your password regularly to protect the administrator account.",
+    "dialogTitle": "Change password",
+    "dialogDescription": "Enter your current password. The new password must be 8–128 ASCII characters and include uppercase, lowercase, a number, and a visible ASCII punctuation character, with no whitespace.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "passwordMismatch": "The new passwords do not match.",
+    "currentPasswordIncorrect": "The current password is incorrect.",
+    "saveFailed": "Could not change the password. Please try again.",
+    "saved": "Password changed.",
+    "currentPasswordPlaceholder": "Enter current password",
+    "newPasswordPlaceholder": "Enter new password",
+    "confirmPasswordPlaceholder": "Confirm new password",
+    "passwordLength": "The new password must be 8–128 characters.",
+    "passwordUppercase": "The new password must include at least one uppercase letter.",
+    "passwordLowercase": "The new password must include at least one lowercase letter.",
+    "passwordNumber": "The new password must include at least one number.",
+    "passwordSpecial": "The new password must include at least one special character.",
+    "passwordWhitespace": "The new password cannot contain spaces or other whitespace.",
+    "passwordAscii": "The new password may only contain ASCII characters.",
+    "passwordUnchanged": "The new password must differ from the current password."
   }
 }

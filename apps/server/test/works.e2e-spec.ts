@@ -76,7 +76,7 @@ test(
     }
     const localSeed = seed("development", true);
     assert.equal(localSeed.status, 0, localSeed.stderr);
-    const reseed = seed("production", false, "test-fixture-password");
+    const reseed = seed("production", false, "Test-Fixture1!");
     assert.equal(reseed.status, 0, reseed.stderr);
     app = await NestFactory.create(AppModule, { logger: ["error"] });
     await app.listen(0, "127.0.0.1");
@@ -115,10 +115,11 @@ test(
       );
       return response;
     }
+    let adminPassword = "admin";
     async function login() {
       const response = await request(200, `${admin}/session`, "POST", {
         loginName: "admin",
-        password: "admin",
+        password: adminPassword,
       });
       const header = response.headers.get("set-cookie")!;
       assert.match(header, /HttpOnly.*SameSite=Strict/);
@@ -132,6 +133,58 @@ test(
     await request(401, `${admin}/works`);
     await login();
     await request(200, `${admin}/session`);
+    for (const invalidPassword of [
+      "Short1!",
+      "nouppercase1!",
+      "NOLOWERCASE1!",
+      "NoNumber!",
+      "NoSpecial1",
+      "Has Space1!",
+      "中文Password1!",
+      `${"A".repeat(126)}a1!`,
+    ])
+      await request(400, `${admin}/session/password`, "POST", {
+        currentPassword: "admin",
+        newPassword: invalidPassword,
+      });
+    await request(401, `${admin}/session/password`, "POST", {
+      currentPassword: "wrong-password",
+      newPassword: "Replacement1!",
+    });
+    await request(204, `${admin}/session/password`, "POST", {
+      currentPassword: "admin",
+      newPassword: "Replacement1!",
+    });
+    adminPassword = "Replacement1!";
+    await request(
+      401,
+      `${admin}/session`,
+      "POST",
+      {
+        loginName: "admin",
+        password: "admin",
+      },
+      true,
+    );
+    const replacementLogin = await request(
+      200,
+      `${admin}/session`,
+      "POST",
+      {
+        loginName: "admin",
+        password: "Replacement1!",
+      },
+      true,
+    );
+    assert.match(
+      replacementLogin.headers.get("set-cookie")!,
+      /HttpOnly.*SameSite=Strict/,
+    );
+    cookie = replacementLogin.headers.get("set-cookie")!.split(";")[0];
+    await request(400, `${admin}/session/password`, "POST", {
+      currentPassword: "Replacement1!",
+      newPassword: "Replacement1!",
+    });
     const tags = await (await request(200, `${publicApi}/tags`)).json();
     assert.equal(tags.length, 40);
     const [tag, otherTag] = tags;

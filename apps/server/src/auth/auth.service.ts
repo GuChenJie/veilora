@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   HttpException,
   Injectable,
   UnauthorizedException,
@@ -6,7 +7,11 @@ import {
 import { createHash, randomBytes } from "node:crypto";
 import { Database } from "../database/database.module";
 import { credentials, sessions, users } from "../database/entities";
-import { verifyPassword } from "./password";
+import {
+  hashPassword,
+  validatePasswordPolicy,
+  verifyPassword,
+} from "./password";
 
 const sessionLength = 8 * 60 * 60 * 1000;
 const tokenHash = (token: string) =>
@@ -68,6 +73,38 @@ export class AuthService {
     if (!session) throw new UnauthorizedException();
     return session;
   }
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    const credential = await this.database.manager
+      .getRepository(credentials)
+      .findOne({ where: { userId } });
+    if (
+      !credential ||
+      !(await verifyPassword(currentPassword, credential.passwordHash))
+    )
+      throw new UnauthorizedException("Current password is incorrect");
+
+    const policyError = validatePasswordPolicy(newPassword);
+    if (policyError)
+      throw new BadRequestException({
+        message: "Password does not meet policy",
+        errorCode: `PASSWORD_${policyError.toUpperCase()}`,
+      });
+    if (await verifyPassword(newPassword, credential.passwordHash))
+      throw new BadRequestException({
+        message: "New password must differ from current password",
+        errorCode: "PASSWORD_UNCHANGED",
+      });
+
+    const passwordHash = await hashPassword(newPassword);
+    await this.database.manager
+      .getRepository(credentials)
+      .update({ userId }, { passwordHash });
+  }
+
   async logout(token: string | null) {
     if (token)
       await this.database.manager

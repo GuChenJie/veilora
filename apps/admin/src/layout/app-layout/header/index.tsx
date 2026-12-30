@@ -2,7 +2,7 @@
 
 import ThemeToggleButton from "@/components/common/theme-toggler";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { ChevronDownIcon, LogOutIcon } from "@/icons";
+import { ChevronDownIcon, LogOutIcon, SettingsIcon } from "@/icons";
 import { useSession } from "@/context/session-context";
 import {
   DropdownMenu,
@@ -15,10 +15,12 @@ import {
 } from "@/components/ui/dropdown";
 import LanguageMenu from "@/components/common/language-menu";
 import { useTranslations } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
 
 export default function AppHeader({ name }: { name: string }) {
   const t = useTranslations("header");
   const { signOut } = useSession();
+  const router = useRouter();
 
   return (
     <header className="sticky top-0 z-40 flex min-h-18 w-full items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 md:px-6 dark:border-gray-800 dark:bg-gray-900">
@@ -43,6 +45,13 @@ export default function AppHeader({ name }: { name: string }) {
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>
               <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => router.push("/account-settings")}
+              >
+                <SettingsIcon />
+                {t("accountSettings")}
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
