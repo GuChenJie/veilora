@@ -11,7 +11,7 @@ import { XIcon } from "@/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/utils";
 import { useTranslations } from "next-intl";
-import { navItems } from "./data";
+import { navGroups } from "./data";
 
 export default function AppSidebar() {
   const t = useTranslations("sidebar");
@@ -56,36 +56,42 @@ export default function AppSidebar() {
         className={cn("custom-scrollbar", showContent ? "px-5" : "px-4")}
       >
         <nav aria-label={t("label")} className="space-y-3">
-          {showContent && (
-            <p className="px-3 text-xs font-medium uppercase tracking-wide text-gray-400">
-              {t("menu")}
-            </p>
-          )}
-          <ul className="space-y-1.5">
-            {navItems.map(({ href, key, icon: Icon }) => {
-              const active =
-                pathname === href || pathname.startsWith(`${href}/`);
-              return (
-                <li key={key}>
-                  <Link
-                    href={href}
-                    onClick={() => setOpenMobile(false)}
-                    aria-label={t(key)}
-                    aria-current={active ? "page" : undefined}
-                    title={showContent ? undefined : t(key)}
-                    className={cn(
-                      "menu-item",
-                      !showContent && "justify-center",
-                      active ? "menu-item-active" : "menu-item-inactive",
-                    )}
-                  >
-                    <Icon className="size-5 shrink-0" aria-hidden="true" />
-                    {showContent && <span className="truncate">{t(key)}</span>}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          {navGroups.map(({ key: groupKey, items }) => (
+            <section key={groupKey} className="space-y-1.5">
+              {showContent && (
+                <p className="px-3 text-xs font-medium uppercase tracking-wide text-gray-400">
+                  {t(groupKey)}
+                </p>
+              )}
+              <ul className="space-y-1.5">
+                {items.map(({ href, key, icon: Icon }) => {
+                  const active =
+                    pathname === href || pathname.startsWith(`${href}/`);
+                  return (
+                    <li key={key}>
+                      <Link
+                        href={href}
+                        onClick={() => setOpenMobile(false)}
+                        aria-label={t(key)}
+                        aria-current={active ? "page" : undefined}
+                        title={showContent ? undefined : t(key)}
+                        className={cn(
+                          "menu-item",
+                          !showContent && "justify-center",
+                          active ? "menu-item-active" : "menu-item-inactive",
+                        )}
+                      >
+                        <Icon className="size-5 shrink-0" aria-hidden="true" />
+                        {showContent && (
+                          <span className="truncate">{t(key)}</span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
         </nav>
       </SidebarContent>
     </Sidebar>

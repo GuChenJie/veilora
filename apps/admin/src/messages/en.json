@@ -2,8 +2,11 @@
   "works": {
     "outfitWorks": "Outfit works",
     "newWork": "New work",
+    "creatingWork": "Creating work…",
+    "editWork": "Edit work",
     "findWorks": "Find works",
     "titleOrWorkId": "Title or work ID",
+    "searchAction": "Search",
     "loadingWorks": "Loading works…",
     "workTitle": "Work title",
     "status": "Status",
@@ -319,7 +322,8 @@
     "maximumHeightCm": "Maximum height (cm)",
     "minimumWeightKg": "Minimum weight (kg)",
     "maximumWeightKg": "Maximum weight (kg)",
-    "fiberPercentage": "{fiber} percentage"
+    "fiberPercentage": "{fiber} percentage",
+    "productsTitle": "Products"
   },
   "common": {
     "home": "Admin",
@@ -337,12 +341,14 @@
   },
   "sidebar": {
     "label": "Admin navigation",
-    "menu": "Content",
+    "menu": "Navigation",
     "works": "Outfit works",
     "products": "Products",
     "close": "Close sidebar",
     "description": "Admin navigation menu",
-    "suppliers": "Suppliers"
+    "suppliers": "Suppliers",
+    "contentManagement": "Content management",
+    "productRelated": "Product-related"
   },
   "auth": {
     "title": "Sign in",

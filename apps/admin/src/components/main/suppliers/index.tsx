@@ -98,6 +98,7 @@ const text = (value: string) => value.trim() || null;
 export default function Suppliers({ editorId }: { editorId?: string | null }) {
   const { expire: onExpired } = useSession();
   const t = useTranslations("suppliers");
+  const nav = useTranslations("sidebar");
   const router = useRouter();
   const [rows, setRows] = useState<ListRow[]>([]);
   const [query, setQuery] = useState("");
@@ -183,7 +184,10 @@ export default function Suppliers({ editorId }: { editorId?: string | null }) {
   if (editorId !== undefined) {
     return (
       <>
-        <PageBreadcrumb title={editorId ? t("editTitle") : t("newTitle")}>
+        <PageBreadcrumb
+          title={editorId ? t("editTitle") : t("newTitle")}
+          parent={{ title: nav("suppliers"), href: "/suppliers" }}
+        >
           <div className="cluster">
             <Button
               type="button"
@@ -293,7 +297,7 @@ export default function Suppliers({ editorId }: { editorId?: string | null }) {
 
   return (
     <>
-      <PageBreadcrumb title={t("title")}>
+      <PageBreadcrumb title={nav("suppliers")}>
         <Button type="button" onClick={() => router.push("/suppliers/add")}>
           <PlusIcon aria-hidden="true" />
           {t("newSupplier")}

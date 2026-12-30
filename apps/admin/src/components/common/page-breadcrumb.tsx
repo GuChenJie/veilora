@@ -7,9 +7,11 @@ import type { ReactNode } from "react";
 
 export default function PageBreadcrumb({
   title,
+  parent,
   children,
 }: {
   title: string;
+  parent?: { title: string; href: string };
   children?: ReactNode;
 }) {
   const t = useTranslations("common");
@@ -26,6 +28,21 @@ export default function PageBreadcrumb({
                 {t("home")}
               </Link>
             </li>
+            {parent && (
+              <>
+                <li aria-hidden="true">
+                  <ChevronRightIcon className="size-4 text-gray-400 rtl:rotate-180" />
+                </li>
+                <li>
+                  <Link
+                    href={parent.href}
+                    className="text-gray-500 hover:text-brand-600 dark:text-gray-400 dark:hover:text-brand-400"
+                  >
+                    {parent.title}
+                  </Link>
+                </li>
+              </>
+            )}
             <li aria-hidden="true">
               <ChevronRightIcon className="size-4 text-gray-400 rtl:rotate-180" />
             </li>

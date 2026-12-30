@@ -2,8 +2,11 @@
   "works": {
     "outfitWorks": "穿搭作品",
     "newWork": "新建作品",
+    "creatingWork": "正在新建作品…",
+    "editWork": "编辑作品",
     "findWorks": "查找作品",
     "titleOrWorkId": "标题或作品 ID",
+    "searchAction": "查找",
     "loadingWorks": "正在读取作品…",
     "workTitle": "作品标题",
     "status": "状态",
@@ -319,7 +322,8 @@
     "maximumHeightCm": "最高身高 cm",
     "minimumWeightKg": "最低体重 kg",
     "maximumWeightKg": "最高体重 kg",
-    "fiberPercentage": "{fiber}比例"
+    "fiberPercentage": "{fiber}比例",
+    "productsTitle": "商品"
   },
   "common": {
     "home": "管理后台",
@@ -337,12 +341,14 @@
   },
   "sidebar": {
     "label": "管理导航",
-    "menu": "内容管理",
+    "menu": "导航",
     "works": "穿搭作品",
     "products": "商品",
     "close": "关闭侧栏",
     "description": "管理后台导航菜单",
-    "suppliers": "供应商"
+    "suppliers": "供应商",
+    "contentManagement": "内容管理",
+    "productRelated": "产品相关"
   },
   "auth": {
     "title": "登录管理后台",
@@ -365,7 +371,7 @@
     "back": "返回管理后台"
   },
   "suppliers": {
-    "title": "丝袜供应商",
+    "title": "供应商",
     "newSupplier": "新建供应商",
     "editTitle": "编辑供应商",
     "newTitle": "新建供应商",

@@ -7,6 +7,7 @@ import ConfirmDialog, {
   type Confirmation,
 } from "@/components/common/confirm-dialog";
 import ComponentCard from "@/components/common/component-card";
+import PageBreadcrumb from "@/components/common/page-breadcrumb";
 
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -242,14 +243,17 @@ export type Runner = (
 export default function WorkEditor({
   id,
   onClose,
+  onMissing,
   onExpired,
 }: {
   id: string;
   onClose: () => void;
+  onMissing: () => void;
   onExpired: () => void;
 }) {
   const locale = useLocale();
   const t = useTranslations("works");
+  const nav = useTranslations("sidebar");
   const base = `/works/${id}`;
   const [detail, setDetail] = useState<Detail>();
   const [tags, setTags] = useState<Tag[]>([]);
@@ -285,12 +289,13 @@ export default function WorkEditor({
   const fail = useCallback(
     (error: unknown) => {
       if (error instanceof ApiError && error.status === 401) onExpired();
+      else if (error instanceof ApiError && error.status === 404) onMissing();
       else {
         setError((error as Error).message);
         noticeRef.current?.scrollIntoView({ block: "nearest" });
       }
     },
-    [onExpired],
+    [onExpired, onMissing],
   );
   useEffect(() => {
     load()
@@ -381,9 +386,14 @@ export default function WorkEditor({
   if (!detail)
     return (
       <>
-        <Button type="button" variant="outline" onClick={onClose}>
-          {t("backToWorks")}
-        </Button>
+        <PageBreadcrumb
+          title={t("editWork")}
+          parent={{ title: nav("works"), href: "/works" }}
+        >
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("backToWorks")}
+          </Button>
+        </PageBreadcrumb>
         {error ? (
           <p role="alert" className="error">
             {error}
@@ -417,15 +427,16 @@ export default function WorkEditor({
   };
   return (
     <>
-      <div className="heading">
-        <div className="row">
+      <PageBreadcrumb
+        title={t("editWork")}
+        parent={{ title: nav("works"), href: "/works" }}
+      >
+        <div className="cluster">
           <Button type="button" variant="outline" onClick={onClose}>
             {t("backToWorks")}
           </Button>
-          <h1>{text.title || t("untitledWork")}</h1>
+          <span className="badge">{text.title || t("untitledWork")}</span>
           <span className="badge">{t(workStatuses[work.status])}</span>
-        </div>
-        <div className="cluster">
           {work.status !== "published" && (
             <Button
               type="button"
@@ -445,7 +456,7 @@ export default function WorkEditor({
             </Button>
           )}
         </div>
-      </div>
+      </PageBreadcrumb>
       <div ref={noticeRef} aria-live="polite">
         {error && (
           <p role="alert" className="error">

@@ -6,6 +6,7 @@ import ConfirmDialog, {
   type Confirmation,
 } from "@/components/common/confirm-dialog";
 import ComponentCard from "@/components/common/component-card";
+import PageBreadcrumb from "@/components/common/page-breadcrumb";
 
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -160,6 +161,7 @@ export default function ProductEditor({
 }) {
   const locale = useLocale();
   const t = useTranslations("products");
+  const nav = useTranslations("sidebar");
   const [value, set] = useState<ProductForm>(fresh);
   const [loading, setLoading] = useState(!!id);
   const [archived, setArchived] = useState(false);
@@ -301,30 +303,32 @@ export default function ProductEditor({
 
   return (
     <>
-      <div className="heading">
-        <div className="row">
+      <PageBreadcrumb
+        title={recordId ? t("editProduct") : t("newProduct")}
+        parent={{ title: nav("products"), href: "/products" }}
+      >
+        <div className="cluster">
           <Button type="button" variant="outline" onClick={onClose}>
             {t("backToProducts")}
           </Button>
-          <h1>{recordId ? t("editProduct") : t("newProduct")}</h1>
           {archived && <span className="badge">{t("archived")}</span>}
+          {recordId && !archived && (
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busy}
+              onClick={() =>
+                setConfirmation({
+                  title: t("archiveThisProduct"),
+                  action: () => void archive(),
+                })
+              }
+            >
+              {t("archiveProduct")}
+            </Button>
+          )}
         </div>
-        {recordId && !archived && (
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={busy}
-            onClick={() =>
-              setConfirmation({
-                title: t("archiveThisProduct"),
-                action: () => void archive(),
-              })
-            }
-          >
-            {t("archiveProduct")}
-          </Button>
-        )}
-      </div>
+      </PageBreadcrumb>
       {error && (
         <p className="error" role="alert">
           {error}

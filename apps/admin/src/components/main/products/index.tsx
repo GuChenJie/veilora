@@ -113,7 +113,7 @@ export default function ProductsPage({
   const brand = catalog?.brands.find((row) => row.id === brandId);
   return (
     <>
-      <PageBreadcrumb title={t("hosieryProducts")}>
+      <PageBreadcrumb title={t("productsTitle")}>
         <Button
           type="button"
           variant="default"

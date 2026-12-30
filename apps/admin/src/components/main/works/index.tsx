@@ -7,9 +7,10 @@ import ComponentCard from "@/components/common/component-card";
 import { useSession } from "@/context/session-context";
 import PageBreadcrumb from "@/components/common/page-breadcrumb";
 import { PlusIcon } from "@/icons";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, send, workStatuses, type WorkStatus } from "@/api";
+import { api, ApiError, workStatuses, type WorkStatus } from "@/api";
 import {
   Table,
   TableBody,
@@ -26,14 +27,15 @@ type Item = {
   detailViews: number;
   recommendationClicks: number;
 };
-export default function WorksPage() {
+export default function WorksPage({ editorId }: { editorId?: string }) {
   const { expire: onExpired } = useSession();
   const t = useTranslations("works");
+  const router = useRouter();
   const [rows, setRows] = useState<Item[]>([]);
-  const [id, setId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
   const fail = useCallback(
     (error: unknown) => {
       if (error instanceof ApiError && error.status === 401) onExpired();
@@ -42,36 +44,27 @@ export default function WorksPage() {
     [onExpired],
   );
   useEffect(() => {
-    if (id) return;
+    if (editorId) return;
     setLoading(true);
     api<Item[]>("/works")
       .then(setRows)
       .catch(fail)
       .finally(() => setLoading(false));
-  }, [id, fail]);
-  async function create() {
-    setLoading(true);
-    setError("");
-    try {
-      const work = await send<{ id: string }>("/works", "POST");
-      setId(work.id);
-    } catch (error) {
-      fail(error);
-    } finally {
-      setLoading(false);
-    }
-  }
-  if (id)
+  }, [editorId, fail]);
+  if (editorId)
     return (
       <WorkEditor
-        key={id}
-        id={id}
-        onClose={() => setId(null)}
+        key={editorId}
+        id={editorId}
+        onClose={() => router.push("/works")}
+        onMissing={() => router.replace("/works")}
         onExpired={onExpired}
       />
     );
   const results = rows.filter((row) =>
-    `${row.title} ${row.id}`.toLowerCase().includes(query.trim().toLowerCase()),
+    `${row.title} ${row.id}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
   );
   return (
     <>
@@ -80,21 +73,32 @@ export default function WorksPage() {
           type="button"
           variant="default"
           disabled={loading}
-          onClick={create}
+          onClick={() => router.push("/works/add")}
         >
           <PlusIcon aria-hidden="true" />
           {t("newWork")}
         </Button>
       </PageBreadcrumb>
       <ComponentCard title={t("workList")}>
-        <label>
-          {t("findWorks")}
-          <input
-            value={query}
-            placeholder={t("titleOrWorkId")}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
+        <form
+          className="cluster search-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSearch(query);
+          }}
+        >
+          <label className="min-w-60 flex-1">
+            {t("findWorks")}
+            <input
+              value={query}
+              placeholder={t("titleOrWorkId")}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <Button type="submit" variant="outline">
+            {t("searchAction")}
+          </Button>
+        </form>
         {error && (
           <p role="alert" className="error">
             {error}
@@ -126,7 +130,7 @@ export default function WorksPage() {
                       <Button
                         type="button"
                         variant="link"
-                        onClick={() => setId(row.id)}
+                        onClick={() => router.push(`/works/edit/${row.id}`)}
                       >
                         {row.title || t("untitledWork")}
                       </Button>
@@ -141,7 +145,7 @@ export default function WorksPage() {
           </div>
         ) : (
           <p className="muted">
-            {query ? t("noMatchingWorks") : t("noWorksYet")}
+            {search ? t("noMatchingWorks") : t("noWorksYet")}
           </p>
         )}
       </ComponentCard>
